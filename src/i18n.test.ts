@@ -9,7 +9,7 @@ import { lang, setLang, t, tn } from "./i18n";
 
 const en = EN as Record<string, string>;
 // textos que são iguais nas duas línguas (nomes, unidades, exemplos de código)
-const SAME = /^[\s\d{}#×·:/%+\-–—()., @'"…→✓✎⚠]*$|^(App|Claude|Pulse|FFMI|RFM|RIR|IMC ·|kg|min|s|sub|uni|Reps|Extra|Original|Smith|Core|Cardio|Pilates|Reformer|Cadillac|Chair|Kettlebell|Medicine Ball|TRX|Hinge|\/30d|20 min|×|treino-backup-….json|translate\(.*|Running in place[\s\S]*|\{"format".*)$/;
+const SAME = /^[\s\d{}#×·:/%+\-–—()., @'"…→✓✎⚠]*$|^(App|Claude|Pulse|FFMI|RFM|RIR|IMC ·|kg|min|s|sub|uni|Reps|Extra|Original|Smith|Core|Cardio|Pilates|Reformer|Cadillac|Chair|Barrel|Kettlebell|Medicine Ball|TRX|Hinge|\/30d|20 min|×|treino-backup-….json|translate\(.*|Cat-Cow 8[\s\S]*|\{"format".*)$/;
 
 // código-fonte das telas e da lógica (sem os testes), lido como texto
 const SOURCES = import.meta.glob(["./**/*.{ts,tsx}", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;

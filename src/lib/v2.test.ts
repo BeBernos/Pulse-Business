@@ -1,7 +1,7 @@
 import { loadHistory, loadsForPrompt } from "./analytics";
 import { describe, expect, it } from "vitest";
 import seed from "../data/seed-plan.json";
-import { adherence, doneMuscleVolume, personalRecords, weekStreak, weeklyStats, type ASet } from "./analytics";
+import { adherence, doneMuscleVolume, personalRecords, strengthSets, weekStreak, weeklyStats, type ASet } from "./analytics";
 import { bmi, bodyFatLabel, bodyFatSeries, change, compositionSeries, estimateBodyFat, ffmi, ffmiLabel, leanMass, movingAverage, navyBodyFat, rfmBodyFat, waistToHeight, waistToHeightLabel, weeklyRate } from "./body";
 import { addDay, defaultsFor, linkSuperset, moveItem, newPlan, removeDay, unlinkSuperset, updateDay, validate } from "./builder";
 import { dayStatus, monthGrid, nextTrainingDay, plannedPerWeek, scheduledDay } from "./calendar";
@@ -269,5 +269,16 @@ describe("histórico de cargas", () => {
     expect(txt).toContain("Wide Grip Lat Pulldown: último 82×8");
     expect(txt).toContain("Barbell Deadlift: último 120×6 @2");
     expect(loadsForPrompt([], "2026-10-28")).toBe("");
+  });
+});
+
+describe("séries que valem para força", () => {
+  it("aquecimento fica fora; série por tempo conta como série, sem repetições", () => {
+    const base = { sessionId: "s", kind: "work", done: true, kg: 26, targetReps: "8–10" as number | string };
+    const out = strengthSets(
+      [{ ...base, exOrder: 0, reps: 15 }, { ...base, exOrder: 1, reps: 10 }, { ...base, exOrder: 2, reps: 45, targetReps: "45 s" }, { ...base, exOrder: 1, reps: 10, done: false }, { ...base, exOrder: 1, reps: 20, mode: "cardio" }],
+      [{ id: "s", exercises: [{ block: "warmup" }, {}, { block: "main" }] }],
+    );
+    expect(out.map((x) => [x.exOrder, x.reps])).toEqual([[1, 10], [2, null]]);
   });
 });

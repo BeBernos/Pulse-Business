@@ -9,8 +9,10 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildBody, type LimbG } from "./body";
+import { attachHuman, penetration, sink } from "./human";
 import type { Attach, Prop } from "../motion/draw";
 import { dir as dir2 } from "../motion/rig";
 import type { MuscleMap } from "../muscles";
@@ -42,15 +44,21 @@ export interface View3D {
   dispose(): void;
   setView(v: "front" | "side" | "back" | "top" | "oblique"): void;
   setPlaying(on: boolean): void;
+  /** gira a câmera a partir do ângulo inicial (graus) */
+  orbit(az: number, el: number): void;
   /** pula para o instante `sec` do ciclo (pausa) */
   seek(sec: number): void;
   /** conferência: posições (m) de mãos, pés e pelve agora */
   probe(): Record<string, number[]>;
+  /** conferência: colisões do corpo novo com o aparelho ao longo da repetição */
+  check(): { floor: number; parts: { size: number[]; pos: number[]; hits: number; cm: number; at: number; by: string }[] } | null;
 }
 
 type Mat = THREE.MeshStandardMaterial;
 const std = (color: number, rough = 0.62, metal = 0.04): Mat => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
 
+/** caixa com cantos arredondados (aparelhos com acabamento) */
+const rbox = (w: number, h: number, d: number) => new RoundedBoxGeometry(w, h, d, 3, Math.min(0.022, Math.min(w, h, d) * 0.42));
 const V = (v: Vec3 | readonly number[]) => new THREE.Vector3(v[0], v[1], v[2]);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -74,7 +82,7 @@ function setWorldQuat(obj: THREE.Object3D, world: THREE.Quaternion) {
   obj.updateMatrixWorld(true);
 }
 
-export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): View3D {
+export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap, human?: THREE.Object3D | null): View3D {
   const W = () => host.clientWidth || 300;
   const H = () => host.clientHeight || 260;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -129,6 +137,19 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
   const { root, pelvis, lumbar, chest, headG, armL, armR, legL, legR, LUMBAR } = body;
   scene.add(root);
   void LUMBAR;
+  // corpo humano (modelo CC0): o boneco do app continua calculando a pose, invisível
+  let humanRig: ReturnType<typeof attachHuman> | null = null;
+  if (human) {
+    try {
+      const grip = input.kind === "angles" ? (input.motion.equip ?? []).some((e) => e.k === "dumbbell" || e.k === "cable" || e.k === "plate" || (e.k === "box" && /^hand/.test(e.follow ?? ""))) : (input.motion.props ?? []).some((p) => p.k !== "ball" && p.k !== "wheel");
+      humanRig = attachHuman(scene, human, { root, pelvis, lumbar, chest, headG, armL, armR, legL, legR }, muscles, grip);
+      root.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) o.visible = false;
+      });
+    } catch (e) {
+      console.error("corpo 3D novo indisponível", e);
+    }
+  }
 
   // ---------- poses por ângulo (feitas à mão) ----------
   const axis = new THREE.Vector3();
@@ -215,10 +236,10 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
 
   // ---------- pontos do corpo (mundo) ----------
   const wp = (o: THREE.Object3D, local: Vec3 = [0, 0, 0]) => o.localToWorld(new THREE.Vector3(...local));
-  const hand = (l: LimbG) => wp(l.end, [0, -0.045, 0]);
-  const sole = (l: LimbG) => wp(l.end, [0, -0.06, 0.06]);
+  const hand = (l: LimbG) => (humanRig ? wp(humanRig.grip(l.left ? "l" : "r")) : wp(l.end, [0, -0.045, 0]));
+  const sole = (l: LimbG) => (humanRig ? wp(humanRig.sole(l.left ? "l" : "r")) : wp(l.end, [0, -0.06, 0.06]));
   let lastFrame: Frame3 | null = null;
-  function attachPos(at: Attach): THREE.Vector3 {
+  function attachPos(at: Attach | "calves"): THREE.Vector3 {
     switch (at) {
       case "handN": return hand(armR);
       case "handF": return hand(armL);
@@ -228,6 +249,8 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
       case "feet": return sole(legR).add(sole(legL)).multiplyScalar(0.5);
       case "ankleN": return wp(legR.end);
       case "kneeN": return wp(legR.joint);
+      // atrás das canelas, logo acima do tornozelo (rolo da mesa flexora): +y do grupo sobe a canela, −z é a parte de trás
+      case "calves": return wp(legR.end, [0, 0.07, -0.085]).add(wp(legL.end, [0, 0.07, -0.085])).multiplyScalar(0.5);
       case "knees": return wp(legR.joint).add(wp(legL.joint)).multiplyScalar(0.5);
       case "elbowN": return wp(armR.joint);
       case "elbows": return wp(armR.joint).add(wp(armL.joint)).multiplyScalar(0.5);
@@ -323,7 +346,7 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
         const l = a.distanceTo(b) || 0.01;
         const along = b.clone().sub(a).normalize();
         const g = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(s.width, l, Math.max(0.03, s.thick)), s.tone === "bench" ? tones.benchTop : m);
+        const body = new THREE.Mesh(rbox(s.width, l, Math.max(0.03, s.thick)), s.tone === "bench" ? tones.benchTop : m);
         g.add(body);
         g.position.copy(a).add(b).multiplyScalar(0.5);
         // eixo y local ao longo do segmento; x = lateral do mundo
@@ -336,6 +359,7 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
         const shape = new THREE.Shape(s.pts.map(([a, b]) => new THREE.Vector2(a, b)));
         const geo = new THREE.ExtrudeGeometry(shape, { depth: s.width, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 });
         const mesh = new THREE.Mesh(geo, m);
+        mesh.userData.poly = s.pts; // colisão pela forma, não pela caixa (escada)
         if (s.plane === "yz") {
           // forma no plano (z, y), extrudada em x
           mesh.rotation.y = -Math.PI / 2;
@@ -370,7 +394,10 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
           // pegada neutra (de lado) ou pronada (de frente, halter na horizontal)
           g.position.set(0, -0.05, 0.004);
           if (!side && p.o !== "v") g.rotation.y = 0;
-          l.end.add(g);
+          if (humanRig) {
+            g.position.set(0, 0, 0);
+            humanRig.grip(l.left ? "l" : "r").add(g);
+          } else l.end.add(g);
         }
         break;
       }
@@ -485,9 +512,12 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
         const r = (p.r ?? 6) / 100;
         const g = new THREE.Mesh(new THREE.CylinderGeometry(r, r, side ? 0.34 : 0.14, 16), tones.pad);
         g.castShadow = true;
+        g.userData.contact = true;
         scene.add(g);
         dynamic.push(() => {
           g.position.copy(attachPos(p.at));
+          // no quadril o 2D desenha o rolo sobre a articulação; no corpo de verdade ele fica na frente da bacia
+          if (p.at === "hip") g.position.add(new THREE.Vector3(0, 0.07, r + 0.02).applyQuaternion(pelvis.getWorldQuaternion(new THREE.Quaternion())));
           g.quaternion.setFromUnitVectors(UP, side ? lateral() : new THREE.Vector3(0, 0, 1));
         });
         break;
@@ -522,14 +552,36 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
 
   function addEquip3(e: Equip3) {
     if (e.k === "box") {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(...e.size), e.tone === "metal" ? tones.metal : e.tone === "pad" ? tones.pad : tones.bench);
+      const b = new THREE.Mesh(rbox(...e.size), e.tone === "metal" ? tones.metal : e.tone === "pad" ? tones.pad : tones.bench);
       b.position.set(...e.pos);
-      addStatic(b);
+      if (e.rx) b.rotation.x = (e.rx * Math.PI) / 180;
+      if (e.rz) b.rotation.z = (e.rz * Math.PI) / 180;
+      if (e.follow) {
+        // peça da máquina que anda com o corpo (plataforma do leg press, rolo, pegador)
+        const at = e.follow;
+        const off = V(e.pos);
+        b.castShadow = true;
+        b.userData.contact = !e.touch && e.follow !== "hands" && e.follow !== "handN" && e.follow !== "handF";
+        scene.add(b);
+        // touch: a plataforma encosta na sola (calcanhar, meio e ponta dos dois pés), sem atravessar
+        const nb = new THREE.Vector3(0, 0, 1).applyEuler(b.rotation);
+        const feet = () => (humanRig ? (["l", "r"] as const).flatMap((sd) => [humanRig!.sole(sd), ...humanRig!.tips(sd).slice(e.touch === "toes" ? 1 : 0)]).map((o) => wp(o)) : [sole(legL), sole(legR)]);
+        dynamic.push(() => {
+          b.position.copy(attachPos(at)).add(off);
+          if (!e.touch) return;
+          const s = Math.max(...feet().map((p) => p.dot(nb)));
+          b.position.addScaledVector(nb, s - b.position.dot(nb) + e.size[2] / 2 + 0.004);
+        });
+      } else addStatic(b);
     } else if (e.k === "dumbbell") {
       const g = dumbbell();
       g.position.set(0, -0.05, 0.004);
       g.rotation.y = Math.PI / 2;
-      (e.hand === "L" ? armL : armR).end.add(g);
+      if (humanRig) {
+        g.position.set(0, 0, 0);
+        g.rotation.set(0, 0, 0);
+        humanRig.grip(e.hand === "L" ? "l" : "r").add(g);
+      } else (e.hand === "L" ? armL : armR).end.add(g);
     } else if (e.k === "plate") {
       const p = cast(disc(0.12, 0.03));
       scene.add(p);
@@ -545,7 +597,7 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
       pulley.position.set(...e.from);
       scene.add(pulley);
       dynamic.push(() => {
-        const h = hand(e.hand === "L" ? armL : armR);
+        const h = e.hand === "C" ? hand(armR).add(hand(armL)).multiplyScalar(0.5) : hand(e.hand === "L" ? armL : armR);
         const pos = geo.attributes.position as THREE.BufferAttribute;
         pos.setXYZ(1, h.x, h.y, h.z);
         pos.needsUpdate = true;
@@ -603,8 +655,69 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
       prevRoot.copy(root.position);
     }
     hasPrev = true;
+    humanRig?.update();
     for (const f of dynamic) f();
+    // peças que seguem o corpo: encostam a cada quadro; tenta as saídas da mais curta para a mais longa
+    // e fica com a primeira que deixa a peça fora (andar ao longo de um membro não resolve)
+    for (const [o, m] of nudge) {
+      o.updateMatrixWorld(true);
+      const need = sink(humanRig!.object, m);
+      const start = o.position.clone();
+      const order = need.map((d, k) => [d, k]).filter(([d]) => d > 0.004 && d < 0.12).sort((a, b) => a[0] - b[0]);
+      // a peça que sobe pode encontrar mais pele acima (joelho, curva da coxa): repete na mesma direção
+      for (const [d0, k] of order) {
+        o.position.copy(start);
+        let d = d0;
+        for (let n = 0; n < 4 && d > 0.004 && d < 0.12; n++) {
+          o.position.addScaledVector(new THREE.Vector3().setComponent(k >> 1, k & 1 ? 1 : -1).transformDirection(m.matrixWorld), d - 0.002);
+          o.updateMatrixWorld(true);
+          d = sink(humanRig!.object, m)[k];
+        }
+        if (d <= 0.004) break;
+      }
+    }
   };
+  const nudge: [THREE.Object3D, THREE.Mesh, number][] = [];
+
+  // corpo novo é mais grosso que o boneco: banco, encosto, rolos e apoios se afastam até só encostar
+  // (fixos andam uma vez; os que seguem o corpo ganham o desvio a cada quadro, em `nudge`)
+  if (humanRig) {
+    const rig = humanRig;
+    const tops = scene.children.filter((o) => o !== root && o !== rig.object && !(o as THREE.Line).isLine && !(o as THREE.Light).isLight);
+    const meshes: [THREE.Object3D, THREE.Mesh, number[]][] = [];
+    for (const top of tops)
+      top.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && !(m.material instanceof THREE.MeshBasicMaterial) && m.geometry.type !== "CircleGeometry" && m.geometry.type !== "RingGeometry") meshes.push([top, m, [0, 0, 0, 0, 0, 0]]);
+      });
+    for (let i = 0; i < 16; i++) {
+      apply((i / 16) * tempoUp * 2.6);
+      for (const [, m, need] of meshes) {
+        sink(rig.object, m).forEach((d, k) => (need[k] = Math.max(need[k], d)));
+      }
+    }
+    const moved = new Map<THREE.Object3D, THREE.Vector3>();
+    const follow = new Map<THREE.Object3D, [THREE.Mesh, number, number]>();
+    for (const [top, m, need] of meshes) {
+      const d = Math.min(...need);
+      // shortcut: só afasta até 12 cm; mais que isso é pose errada e se corrige à mão
+      if (d <= 0.004 || d > 0.12) continue;
+      const k = need.indexOf(d);
+      if (!statics.includes(top)) {
+        if ((follow.get(top)?.[2] ?? 0) < d) follow.set(top, [m, k, d]);
+        continue;
+      }
+      const off = new THREE.Vector3().setComponent(k >> 1, k & 1 ? 1 : -1).transformDirection(m.matrixWorld).multiplyScalar(d - 0.004);
+      const prev = moved.get(top);
+      // duas peças do mesmo grupo: fica o maior desvio
+      if (!prev || prev.length() < off.length()) moved.set(top, off);
+    }
+    for (const [top, off] of moved) top.position.add(off);
+    for (const [top, [m, k]] of follow) nudge.push([top, m, k]);
+    // almofadas e rolos que seguem o corpo: sempre conferidos a cada quadro
+    for (const [top, m] of meshes) if (m.userData.contact && !follow.has(top)) nudge.push([top, m, 0]);
+    scene.updateMatrixWorld(true);
+  }
 
   // ---------- rastro + enquadramento (amostra o movimento) ----------
   const box = new THREE.Box3();
@@ -751,6 +864,10 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
       place(az, el);
       controls.update();
     },
+    orbit(az, el) {
+      place(az0 + az, el0 + el);
+      controls.update();
+    },
     setPlaying(on) {
       playing = on;
     },
@@ -758,6 +875,43 @@ export function mount(host: HTMLElement, input: Input3, muscles?: MuscleMap): Vi
       playing = false;
       sec = t;
       apply(sec);
+    },
+    check() {
+      if (!humanRig) return null;
+      const parts: THREE.Mesh[] = [];
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || !m.visible || (m as THREE.SkinnedMesh).isSkinnedMesh || m.material instanceof THREE.MeshBasicMaterial) return;
+        if (m === floor || m.geometry.type === "CircleGeometry" || m.geometry.type === "RingGeometry") return;
+        let p: THREE.Object3D | null = m;
+        while (p && p !== root) p = p.parent;
+        if (!p) parts.push(m);
+      });
+      let low = Infinity;
+      const worst = new Map<THREE.Mesh, { hits: number; cm: number; at: number }>();
+      const grips = [wp(humanRig.grip("l")), wp(humanRig.grip("r"))];
+      for (let i = 0; i < 16; i++) {
+        const t = (i / 16) * (tempoUp * 2.6);
+        apply(t);
+        grips[0] = wp(humanRig.grip("l"));
+        grips[1] = wp(humanRig.grip("r"));
+        for (const m of parts) {
+          const b = new THREE.Box3().setFromObject(m);
+          m.userData.held = grips.some((g) => b.distanceToPoint(g) < 0.05);
+        }
+        const r = penetration(humanRig.object, parts);
+        low = Math.min(low, r.floor);
+        for (const [m, n] of r.hits) {
+          const cm = Math.round((r.depth.get(m) ?? 0) * 1000) / 10;
+          if (cm > (worst.get(m)?.cm ?? -1)) worst.set(m, { hits: n, cm, at: Math.round(t * 100) / 100 });
+        }
+      }
+      apply(sec);
+      const r3 = (v: THREE.Vector3) => v.toArray().map((x) => Math.round(x * 100) / 100);
+      return {
+        floor: Math.round(low * 1000) / 1000,
+        parts: [...worst].map(([m, w]) => ({ size: r3(new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3())), pos: r3(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3())), ...w, by: [...(m.userData.by ?? [])].join(" ") })),
+      };
     },
     probe() {
       const r = (v: THREE.Vector3) => v.toArray().map((x) => Math.round(x * 1000) / 1000);

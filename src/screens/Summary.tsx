@@ -1,26 +1,30 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { BodyFigure } from "../components/BodyFigure";
 import { Icon } from "../components/Icon";
-import { db } from "../db";
-import { useActivePlan, useLibrary, useToday, useTrainingData } from "../hooks";
+import { currentAccount } from "../account";
+import { db, type Session, type SetEntry } from "../db";
+import { useActivePlan, useLibrary, useRestrictions, useTrainingData } from "../hooks";
 import { tr } from "../i18n";
-import { bestGain, personalRecords, weekStreak } from "../lib/analytics";
-import { PulseLine } from "../components/Pulse";
-import { addDays, mondayOf, plannedPerWeek, weekdayPt } from "../lib/calendar";
+import { doneMuscleVolume, personalRecords, strengthSets } from "../lib/analytics";
+import { addDays, fmtLong, fmtShort, scheduledDay, weekOf } from "../lib/calendar";
+import { nextTargets, workHistory } from "../lib/coach";
 import { doneSetsByExercise, muscleHeat } from "../lib/heat";
-import { fmtDuration, fmtVolume, volume } from "../lib/metrics";
-import { fmtKg } from "../lib/prescription";
-import { go } from "../router";
+import { e1rm, volume } from "../lib/metrics";
+import { MUSCLES } from "../lib/muscles";
+import { fmtKg, restrictionFor } from "../lib/prescription";
+import { go, href } from "../router";
+import { syncNow } from "../sync";
+import { useSync } from "./Pulso";
 
 /** Fim de treino: músculos trabalhados, números do dia, comparação com o último treino igual, recordes e sequência. */
 export function Summary({ id }: { id: string }) {
   const session = useLiveQuery(() => db.sessions.get(id), [id]);
   const data = useTrainingData();
   const library = useLibrary();
-  const stored = useActivePlan();
-  const today = useToday();
   const all = useLiveQuery(() => db.sets.where({ sessionId: id }).toArray(), [id]);
-  if (session === undefined || !data || !library || !all) return <div className="screen full" />;
+  const stored = useActivePlan();
+  const restrictions = useRestrictions(stored);
+  if (session === undefined || !data || !library || !all || stored === undefined) return <div className="screen full" />;
   if (!session) return <div className="screen full"><button className="btn block" style={{ marginTop: 24 }} onClick={() => go("inicio")}>{tr("Voltar ao início")}</button></div>;
   const lib = new Map(library.map((e) => [e.name, e.muscles]));
   const sets = data.sets.filter((s) => s.sessionId === session.id);
@@ -31,58 +35,139 @@ export function Summary({ id }: { id: string }) {
   const prev = data.sessions.filter((s) => s.id !== session.id && s.dayKey === session.dayKey && !s.freestyle && s.startedAt < session.startedAt).sort((a, b) => b.startedAt - a.startedAt)[0];
   const prevT = prev ? volume(data.sets.filter((s) => s.sessionId === prev.id && s.done && s.kind === "work" && !s.mode)) : 0;
   // séries planejadas (sem as puladas): a comparação de volume só vale com o treino quase completo
-  const planned = all.filter((s) => s.kind === "work" && !s.mode && !session.exercises[s.exOrder]?.skipped).length;
+  const planned = strengthSets(all.map((s) => ({ ...s, done: true })), [session]).filter((s) => !session.exercises[s.exOrder]?.skipped).length;
   const complete = planned ? work.length / planned : 1;
   const pct = prevT > 0 && complete >= 0.8 ? Math.round(((tonnage - prevT) / prevT) * 100) : null;
-  const gain = prev ? bestGain(work, data.sets.filter((s) => s.sessionId === prev.id)) : null;
-  const trained = new Set(data.sessions.map((s) => s.date));
-  const week = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(session.date), i));
   const prs = personalRecords(data.sessions as never, data.sets as never).filter((p) => p.sessionId === session.id);
-  const target = stored?.plan ? Math.max(1, Math.round(plannedPerWeek(stored.plan))) : 3;
-  const streak = weekStreak(data.sessions.map((s) => s.date), today, target);
   const ms = (session.endedAt ?? Date.now()) - session.startedAt;
 
+  // igual ao protótipo da Atmosfera (rodada 3): toneladas grandes, destaque com a linha do 1RM, recordes e séries por músculo
+  const best = work.reduce<{ name: string; kg: number; reps: number; v: number } | null>((b, x) => {
+    const v = x.kg && x.reps ? e1rm(x.kg, x.reps, x.rir) : 0;
+    return v > (b?.v ?? 0) ? { name: x.exercise, kg: x.kg!, reps: x.reps!, v } : b;
+  }, null);
+  const trend = best ? e1rmTrend(best.name, data.sessions, data.sets, session.startedAt) : [];
+  const mus = [...doneMuscleVolume(work as never, (name) => lib.get(name))].map(([m, n]) => [MUSCLES[m].label, n] as const).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const max = Math.max(1, ...mus.map((m) => m[1]));
+  // alvo da próxima vez: só no treino mais recente deste dia do plano (num antigo, o alvo já passou)
+  const next = (() => {
+    const plan = stored?.plan;
+    if (!plan || session.freestyle || data.sessions.some((s) => s.dayKey === session.dayKey && s.startedAt > session.startedAt)) return null;
+    const date = Array.from({ length: 14 }, (_, i) => addDays(session.date, i + 1)).find((d) => scheduledDay(plan, d)?.key === session.dayKey);
+    if (!date || weekOf(plan, date) > plan.block.weeks) return null;
+    const names = new Set(work.map((x) => x.exercise));
+    const list = nextTargets({ plan, day: scheduledDay(plan, date)!, week: weekOf(plan, date), ...workHistory(data.sessions, data.sets, date), library, blocked: (n) => !!restrictionFor(restrictions, n, date) }).filter((t) => names.has(t.name));
+    return list.length ? { date, list, hero: list.find((t) => t.main) ?? list[0] } : null;
+  })();
+  const same = (reps: (number | string)[]) => new Set(reps).size === 1;
+  const one = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
   return (
-    <div className="screen full summary" style={{ ["--accent" as string]: session.color, ["--accent-2" as string]: `color-mix(in srgb, ${session.color} 70%, white)` }}>
-      <div className="center" style={{ marginTop: 18 }}>
-        <div className="eyebrow">{tr("Treino concluído")}</div>
-        <div className="title-xl" style={{ marginTop: 4 }}>{session.dayKey} · {session.dayName}</div>
+    <div className="screen full summary sum-one" style={{ ["--day" as string]: session.color }}>
+      <div className="sum-aura" aria-hidden="true" />
+      <div className="sum-bar">{tr("Fim de treino")} · {fmtLong(session.date)}</div>
+      <CloudState session={session} sets={all} />
+      <div className="sum-hero">
+        <p className="kick">{tr("Treino {0}", session.dayKey)} · {session.dayName}</p>
+        {next ? (
+          <div className="sum-vol next">
+            <span>{tr("Na próxima ({0}), busque", fmtShort(next.date))}</span>
+            <b>{next.hero.kg != null ? fmtKg(next.hero.kg) : tr("PC")}<i>×</i>{next.hero.reps[0]}</b>
+            <strong>{next.hero.name}</strong>
+          </div>
+        ) : <div className="sum-vol"><b>{one(tonnage / 1000)}</b><span>{tr("toneladas levantadas")}</span></div>}
+        {heat.size > 0 && (
+          <div className="sum-figs" style={{ ["--accent" as string]: session.color }}>
+            <BodyFigure side="front" heat={heat} width={132} decorative />
+            <BodyFigure side="back" heat={heat} width={132} decorative />
+          </div>
+        )}
+        <div className="atmos-stats sum-stats">
+          <div><b>{Math.max(1, Math.round(ms / 60000))}<i>min</i></b><span>{tr("tempo")}</span></div>
+          <div><b>{work.length}</b><span>{tr("séries")}</span></div>
+          {pct != null ? <div><b>{pct >= 0 ? "+" : ""}{pct}<i>%</i></b><span>{tr("vs último {0}", session.dayKey)}</span></div> : <div><b>{Math.round(Math.min(1, complete) * 100)}<i>%</i></b><span>{tr("do planejado")}</span></div>}
+        </div>
       </div>
-      <div className="sum-week">
-        <PulseLine height={46} draw beats={week.map((d, i) => (trained.has(d) && d <= session.date ? (i + 0.5) / 7 : -1)).filter((x) => x >= 0)} />
-        <div className="wp-days">{week.map((d) => <span key={d} className={d === session.date ? "today" : ""}>{weekdayPt(d)}</span>)}</div>
-      </div>
-      {heat.size > 0 && (
-        <div className="sum-figs">
-          <BodyFigure side="front" heat={heat} width={124} decorative />
-          <BodyFigure side="back" heat={heat} width={124} decorative />
+      {next && (
+        <div className="card sum-list">
+          <p className="sum-h">{tr("Alvos da próxima vez")}</p>
+          {next.list.map((t) => (
+            <div key={t.name} className="sum-li two">
+              <span>{t.name}</span>
+              <em>{t.kg != null && <>{fmtKg(t.kg)}<i>kg</i> × </>}{same(t.reps) && t.reps.length > 1 ? `${t.reps[0]}` : t.reps.join(", ")}</em>
+            </div>
+          ))}
+          <p className="tiny muted" style={{ margin: "8px 0 0" }}>{tr("Para um dia normal. O treinador refaz a conta com o seu sono, energia e dor na hora.")}</p>
         </div>
       )}
-      <div className="sum-big3">
-        <div><b className="num">{fmtDuration(ms)}</b><span>{tr("duração")}</span></div>
-        <div><b className="num">{fmtVolume(tonnage)}</b><span>{tr("volume")}</span></div>
-        <div><b className="num">{work.length}{planned > work.length ? <small className="muted">/{planned}</small> : null}</b><span>{tr("séries")}</span></div>
-      </div>
-      {(gain || (pct != null && pct > 0)) && (
-        <div className="row wrap" style={{ justifyContent: "center", gap: 8, marginTop: 12 }}>
-          {gain && <span className="tag accent">{tr("+{0} kg no {1}", fmtKg(gain.kg), gain.exercise)}</span>}
-          {pct != null && pct > 0 && <span className="tag">{tr("+{0}% de volume vs o último {1}", pct, session.dayName)}</span>}
+      {best && (
+        <div className="card sum-best">
+          <p className="kick">{tr("Destaque do treino")}</p>
+          <b>{best.name}</b>
+          <span className="num">{fmtKg(best.kg)} kg × {best.reps} · {tr("1RM estimado {0} kg", Math.round(best.v))}</span>
+          {trend.length >= 2 && <TrendLine points={trend.map((t) => t.v)} />}
+          {trend.length >= 2 && <p className="small muted">{tr("1RM estimado nos seus treinos desde {0}. O ponto é hoje.", fmtShort(trend[0].date))}</p>}
         </div>
       )}
       {prs.length > 0 && (
-        <div className="card stack" style={{ marginTop: 16, gap: 10, borderColor: "rgba(245,185,66,.35)" }}>
+        <div className="card sum-list">
+          <p className="sum-h">{tr("Recordes")}</p>
           {prs.map((p) => (
-            <div key={p.exercise} className="row" style={{ gap: 12 }}>
-              <span className="ico" style={{ ["--c" as string]: "var(--amber)" }}><Icon name="trophy" size={18} /></span>
-              <div className="grow" style={{ minWidth: 0 }}><div className="small muted">{tr("Recorde")}</div><div className="bold ellipsis">{p.exercise}</div></div>
-              <b className="num">{p.kg != null ? fmtKg(p.kg) : tr("PC")}×{p.reps}</b>
+            <div key={p.exercise} className="sum-li">
+              <b>★</b>
+              <span>{p.exercise}<small>{p.kg != null ? `${fmtKg(p.kg)} kg` : tr("PC")} × {p.reps}</small></span>
+              <em>+{one(p.value - (p.previous ?? p.value))}<i>{p.kind === "e1rm" ? tr("kg 1RM") : "kg"}</i></em>
             </div>
           ))}
         </div>
       )}
-      {streak > 0 && <div className="row small muted" style={{ justifyContent: "center", gap: 6, marginTop: 14 }}><Icon name="bolt" size={15} /> {streak === 1 ? tr("Sequência: 1 semana batendo a meta") : tr("Sequência: {0} semanas batendo a meta", streak)}</div>}
+      {mus.length > 0 && (
+        <div className="card">
+          <p className="sum-h">{tr("Séries por músculo")}</p>
+          <div className="sum-bars">
+            {mus.map(([m, n], i) => (
+              <div key={m}><span>{tr(m)}</span><i style={{ ["--w" as string]: `${(n / max) * 100}%`, ["--i" as string]: i }} /><b className="num">{one(n)}</b></div>
+            ))}
+          </div>
+        </div>
+      )}
       <button className="btn primary lg block" style={{ marginTop: 18 }} onClick={() => go("inicio")}>{tr("Concluir")}</button>
       <button className="btn ghost block" style={{ marginTop: 6 }} onClick={() => go("historico", session.id)}>{tr("Ver detalhes e editar")}</button>
     </div>
+  );
+}
+
+/** O treino já está no servidor ou só neste celular? (17/12 levou quase 7 h para subir, sem nenhum aviso) */
+function CloudState({ session, sets }: { session: Session; sets: SetEntry[] }) {
+  const info = useSync();
+  if (!currentAccount()) return <p className="sum-cloud"><Icon name="info" size={14} /> {tr("Guardado só neste celular (sem conta)")}</p>;
+  const pending = [session, ...sets].some((r) => (r as { _d?: number })._d === 1);
+  if (!pending) return <p className="sum-cloud"><Icon name="check" size={14} /> {tr("Guardado na nuvem")}</p>;
+  if (info.status === "syncing") return <p className="sum-cloud"><Icon name="upload" size={14} /> {tr("Enviando para a nuvem…")}</p>;
+  if (info.status === "auth") return <a className="sum-cloud warn" href={href("ajustes", "conta")}><Icon name="info" size={14} /> {tr("Só neste celular: entre de novo na conta para enviar")}</a>;
+  return <button className="sum-cloud warn" onClick={() => syncNow().catch(() => undefined)}><Icon name="info" size={14} /> {tr("Só neste celular por enquanto. Toque para enviar")}</button>;
+}
+
+/** 1RM estimado da melhor série de cada treino com o exercício, até este treino (a linha do destaque). */
+function e1rmTrend(name: string, sessions: readonly { id: string; date: string; startedAt: number }[], sets: readonly { sessionId: string; exercise: string; done: boolean; kind: string; mode?: string; kg: number | null; reps: number | null; rir?: number | null }[], until: number): { date: string; v: number }[] {
+  const top = new Map<string, number>();
+  for (const x of sets) {
+    if (x.exercise !== name || !x.done || x.kind !== "work" || x.mode || !x.kg || !x.reps) continue;
+    top.set(x.sessionId, Math.max(top.get(x.sessionId) ?? 0, e1rm(x.kg, x.reps, x.rir)));
+  }
+  return sessions.filter((s) => top.has(s.id) && s.startedAt <= until).sort((a, b) => a.startedAt - b.startedAt).map((s) => ({ date: s.date, v: top.get(s.id)! }));
+}
+
+function TrendLine({ points }: { points: number[] }) {
+  const W = 300, H = 70;
+  const lo = Math.min(...points) * 0.97, hi = Math.max(...points) * 1.02;
+  const xy = points.map((v, i) => [(i / (points.length - 1)) * W, H - ((v - lo) / (hi - lo || 1)) * H]);
+  const line = xy.map((p) => p.join(" ")).join(" L");
+  const [lx, ly] = xy[xy.length - 1];
+  return (
+    <svg className="sum-trend" viewBox={`0 0 ${W} ${H + 6}`} preserveAspectRatio="none" aria-hidden="true">
+      <path className="a" d={`M0 ${H + 6} L${line} L${W} ${H + 6} Z`} />
+      <path className="l" d={`M${line}`} />
+      <circle cx={lx} cy={ly} r="4" />
+    </svg>
   );
 }

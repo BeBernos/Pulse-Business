@@ -8,9 +8,11 @@ import { randomToken, sha256 } from "./crypto.js";
 import { libraryForPrompt, PROMPT_FOR_CLAUDE } from "../src/lib/claudePrompt.ts";
 import { LIBRARY } from "../src/lib/library.ts";
 import { parsePlan } from "../src/lib/plan.ts";
-import { loadHistory, loadsForPrompt } from "../src/lib/analytics.ts";
-import { planDiff } from "../src/lib/insights.ts";
-import { weekOf } from "../src/lib/calendar.ts";
+import { fmtReps, loadHistory, loadsForPrompt, strengthSets } from "../src/lib/analytics.ts";
+import { checkinText, planDiff } from "../src/lib/insights.ts";
+import { changeText, goalText } from "../src/lib/coach.ts";
+import { keepPast, weekOf } from "../src/lib/calendar.ts";
+import { ANALYSIS_FORMAT, analysisSchema } from "../src/lib/analysis.ts";
 
 const VERSOES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -20,6 +22,7 @@ Para analisar o treino ou montar o próximo bloco:
 2. formato_do_plano: regras do formato app-treino/plan@1 e a biblioteca (use SÓ esses nomes, em inglês, exatamente).
 3. publicar_plano com so_validar=true: mostre ao Rafael o resumo e o que muda; ele precisa aprovar a mudança de treino.
 4. Só depois do "pode publicar" dele: publicar_plano com so_validar=false. O plano aparece no celular na próxima sincronização.
+Ao terminar uma análise do treino (relatório colado ou contexto_de_treino), grave com gravar_analise: ela fica no histórico do app (Progresso → Claude). Não precisa pedir para ele colar a resposta no app.
 Ao falar com o Rafael, cite exercícios pelo nome em inglês exatamente como no app. Nunca use Lying Triceps Extension with a Barbell.`;
 
 const ok = (id, result) => ({ jsonrpc: "2.0", id, result });
@@ -73,7 +76,7 @@ async function load(DB, userId) {
 }
 
 const activePlan = (d) => d.plans.find((p) => p.id === d.settings.activePlanId) ?? null;
-const fmtSet = (x) => `${x.kg != null ? x.kg : "PC"}x${x.reps ?? "?"}${x.rir != null ? `@${x.rir}` : ""}`;
+const fmtSet = (x) => `${x.kg != null ? x.kg : "PC"}x${fmtReps(x)}${x.rir != null ? `@${x.rir}` : ""}`;
 
 /** Treinos das últimas semanas, cargas de sempre, peso, medidas, dores e pulos — compacto para o Claude ler. */
 function contexto(d, semanas) {
@@ -91,12 +94,17 @@ function contexto(d, semanas) {
       dia: [s.dayKey, s.dayName].filter(Boolean).join(" · "),
       semana: s.week ?? null,
       duracao_min: s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) : null,
+      antes: s.checkin ? checkinText(s.checkin) : undefined,
+      treinador: s.checkin?.changes?.length ? s.checkin.changes.map(changeText) : undefined,
+      metas: s.checkin?.goals?.map(goalText),
       fadiga: s.fatigue ?? null,
-      dores: s.pains?.length ? s.pains.map((p) => `${p.area} ${p.intensity}/10`) : undefined,
+      dores: s.pains?.length ? s.pains.map((p) => `${p.area} ${p.intensity}/10${p.exercise ? ` em ${p.exercise}` : ""}`) : undefined,
+      manha_seguinte: { ok: "voltou ao normal", same: "ainda doía", worse: "piorou" }[s.painAfter],
       notas: s.notes || undefined,
       exercicios: [...ex].map(([nome, xs]) => ({
         nome,
         series: xs.filter((x) => !x.mode).map(fmtSet).join(", ") || undefined,
+        so_confirmadas: xs.filter((x) => x.auto).length || undefined,
         cardio: xs.find((x) => x.mode === "cardio")?.cardio,
       })),
       pulados: s.exercises?.filter((e) => e.skipped).map((e) => e.name),
@@ -106,7 +114,7 @@ function contexto(d, semanas) {
   const peso = d.measures.filter((m) => m.type === "peso" && m.date >= new Date(Date.parse(hoje) - 120 * 86_400_000).toISOString().slice(0, 10)).sort((a, b) => a.date.localeCompare(b.date)).map((m) => [m.date, m.value]);
   const ultimas = {};
   for (const m of [...d.measures].sort((a, b) => a.date.localeCompare(b.date))) if (m.type !== "peso") ultimas[m.type] = { data: m.date, valor: m.value };
-  const work = sets.filter((x) => x.kind === "work" && !x.mode);
+  const work = strengthSets(sets, d.sessions);
   return {
     hoje,
     pessoa: d.settings.name || null,
@@ -177,7 +185,8 @@ function ferramentas(DB, userId) {
       run: async () => {
         const d = await dados();
         const p = activePlan(d);
-        return { ativo: p?.plan ?? null, outros: d.plans.filter((x) => x.id !== p?.id).map((x) => ({ id: x.id, nome: x.plan.block.name, inicio: x.plan.block.startDate })) };
+        const { past: _past, ...ativo } = p?.plan ?? {}; // versões antigas ficam só no app
+        return { ativo: p ? ativo : null, outros: d.plans.filter((x) => x.id !== p?.id).map((x) => ({ id: x.id, nome: x.plan.block.name, inicio: x.plan.block.startDate })) };
       },
     },
     {
@@ -202,6 +211,27 @@ function ferramentas(DB, userId) {
       },
     },
     {
+      name: "gravar_analise",
+      title: "Gravar análise",
+      description: `Guarda a análise do treino no histórico do app (Progresso → Claude), no formato ${ANALYSIS_FORMAT}. Use ao terminar cada análise; não muda o treino.`,
+      inputSchema: {
+        type: "object",
+        required: ["analise"],
+        properties: { analise: { type: "object", description: `Bloco ${ANALYSIS_FORMAT}: format, from, to (AAAA-MM-DD), title, summary, highlights[], attention[], exercises[{name, note, trend: up|flat|down}], nextSteps[], planChange{summary} opcional, block (id do bloco/ciclo, só na revisão do fim do ciclo).` } },
+      },
+      annotations: { destructiveHint: false },
+      run: async (a) => {
+        const r = analysisSchema.safeParse({ format: ANALYSIS_FORMAT, ...(a.analise ?? {}) });
+        if (!r.success) throw new Error(`A análise tem erros:\n- ${r.error.issues.slice(0, 10).map((i) => `${i.path.join(".") || "raiz"}: ${i.message}`).join("\n- ")}`);
+        const { format: _f, ...block } = r.data;
+        const now = Date.now();
+        // mesmo formato de id do app (newId em src/db.ts)
+        const id = now.toString(36).padStart(9, "0") + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join("");
+        await DB.prepare(UPSERT_ONE).bind(userId, JSON.stringify([{ t: "analyses", k: id, u: now, v: JSON.stringify({ ...block, id, createdAt: now }) }]), now).run();
+        return `Análise guardada: "${block.title}". Aparece no app do Rafael em Progresso → Claude na próxima sincronização.`;
+      },
+    },
+    {
       name: "publicar_plano",
       title: "Publicar plano",
       description: "Confere (so_validar=true) ou publica e ativa (so_validar=false) um plano app-treino/plan@1. Sempre confira primeiro, mostre o resumo e o que muda ao Rafael e só publique depois que ele aprovar.",
@@ -217,13 +247,16 @@ function ferramentas(DB, userId) {
         const r = parsePlan(JSON.stringify(a.plano ?? null), known);
         if (!r.ok) throw new Error(`O plano tem erros:\n- ${r.errors.slice(0, 20).join("\n- ")}`);
         const old = activePlan(d)?.plan ?? null;
-        const texto = `${resumo(r.plan)}\n\nO que muda:\n${mudancas(old, r.plan)}${r.warnings.length ? `\n\nAvisos:\n- ${r.warnings.join("\n- ")}` : ""}`;
+        const prev = d.plans.find((p) => p.id === r.plan.block.id)?.plan;
+        const plan = keepPast(prev, r.plan, isoToday());
+        const guarda = plan.past?.length ? `\n\nAs semanas já treinadas (até ${plan.past.at(-1).until.split("-").reverse().join("/")}) continuam como estavam; a mudança vale desta semana em diante.` : "";
+        const texto = `${resumo(r.plan)}\n\nO que muda:\n${mudancas(old, r.plan)}${guarda}${r.warnings.length ? `\n\nAvisos:\n- ${r.warnings.join("\n- ")}` : ""}`;
         if (a.so_validar !== false) return `Plano válido (ainda NÃO publicado).\n\n${texto}\n\nMostre isto ao Rafael e só publique (so_validar=false) depois que ele aprovar.`;
         const now = Date.now();
         // nomes fora da biblioteca viram exercício novo da pessoa (como na importação do app)
         const fresh = [...new Set(r.plan.days.flatMap((day) => day.exercises.flatMap((e) => [e.name, e.sub ?? null])).filter((n) => n && !known.has(n)))];
         const recs = [
-          { t: "plans", k: r.plan.block.id, u: now, v: JSON.stringify({ id: r.plan.block.id, plan: r.plan, importedAt: now }) },
+          { t: "plans", k: r.plan.block.id, u: now, v: JSON.stringify({ id: r.plan.block.id, plan, importedAt: now }) },
           { t: "settings", k: "activePlanId", u: now, v: JSON.stringify({ key: "activePlanId", value: r.plan.block.id }) },
           ...fresh.map((name) => ({ t: "exercises", k: name, u: now, v: JSON.stringify({ name, group: "Outros", equipment: "", pattern: "", unilateral: false, blocks: [], notes: "Criado pelo Claude (conector)", vetoed: false, custom: true }) })),
         ];
@@ -237,31 +270,39 @@ function ferramentas(DB, userId) {
 
 /* ---------------- rotas ---------------- */
 
+/** Endereço secreto de uma pessoa (`/api/<nome>/<token>`, tabela `<nome>_tokens`): GET existe?, POST gera outro, DELETE desliga. */
+export async function secretUrl(req, env, url, DB, name) {
+  const { user, setCookie } = await requireUser(req, env);
+  const headers = setCookie ? { "set-cookie": setCookie } : {};
+  if (req.method === "GET") return json({ on: !!(await DB.prepare(`SELECT 1 FROM ${name}_tokens WHERE user_id = ?`).bind(user.id).first()) }, 200, headers);
+  if (req.method !== "DELETE" && req.method !== "POST") throw new HttpError(405, "Método não suportado.");
+  await DB.prepare(`DELETE FROM ${name}_tokens WHERE user_id = ?`).bind(user.id).run();
+  if (req.method === "DELETE") return json({ on: false }, 200, headers);
+  const token = randomToken(24);
+  await DB.prepare(`INSERT INTO ${name}_tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)`).bind(await sha256(token), user.id, Date.now()).run();
+  return json({ url: `${url.origin}/api/${name}/${token}` }, 200, headers);
+}
+
+/** De quem é o endereço secreto deste pedido (null = token desconhecido). */
+export async function secretOwner(url, DB, name) {
+  const m = url.pathname.match(/^\/api\/\w+\/([\w-]{20,})$/);
+  return m ? (await DB.prepare(`SELECT user_id FROM ${name}_tokens WHERE token_hash = ?`).bind(await sha256(m[1])).first())?.user_id ?? null : null;
+}
+
 /**
  * POST /api/mcp/token (logado): gera o endereço secreto do conector (o anterior para de funcionar).
  * DELETE /api/mcp/token: desliga o conector. GET: diz se existe (o endereço só aparece ao gerar).
  * POST /api/mcp/<token>: o conector em si.
  */
 export async function handleMcp(req, env, url, DB) {
-  if (url.pathname === "/api/mcp/token") {
-    const { user, setCookie } = await requireUser(req, env);
-    const headers = setCookie ? { "set-cookie": setCookie } : {};
-    if (req.method === "GET") return json({ on: !!(await DB.prepare(`SELECT 1 FROM mcp_tokens WHERE user_id = ?`).bind(user.id).first()) }, 200, headers);
-    await DB.prepare(`DELETE FROM mcp_tokens WHERE user_id = ?`).bind(user.id).run();
-    if (req.method === "DELETE") return json({ on: false }, 200, headers);
-    if (req.method !== "POST") throw new HttpError(405, "Método não suportado.");
-    const token = randomToken(24);
-    await DB.prepare(`INSERT INTO mcp_tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)`).bind(await sha256(token), user.id, Date.now()).run();
-    return json({ url: `${url.origin}/api/mcp/${token}` }, 200, headers);
-  }
-  const m = url.pathname.match(/^\/api\/mcp\/([\w-]{20,})$/);
-  const row = m ? await DB.prepare(`SELECT user_id FROM mcp_tokens WHERE token_hash = ?`).bind(await sha256(m[1])).first() : null;
-  if (!row) return new Response("Não encontrado", { status: 404 });
+  if (url.pathname === "/api/mcp/token") return secretUrl(req, env, url, DB, "mcp");
+  const userId = await secretOwner(url, DB, "mcp");
+  if (!userId) return new Response("Não encontrado", { status: 404 });
   if (req.method === "DELETE") return new Response(null, { status: 204 });
   if (req.method !== "POST") return new Response("Conector do Pulse para o Claude: use POST.", { status: 405, headers: { allow: "POST, DELETE" } });
   let msg;
   try { msg = await req.json(); } catch { return Response.json(erro(null, -32700, "JSON inválido"), { status: 400 }); }
-  const fs = ferramentas(DB, row.user_id);
+  const fs = ferramentas(DB, userId);
   const lote = Array.isArray(msg);
   const respostas = [];
   for (const one of lote ? msg : [msg]) { const r = await tratar(one, fs); if (r) respostas.push(r); }

@@ -1,4 +1,5 @@
-import { addDays, blockStatus, parseDay, scheduledDay } from "./calendar";
+import { tr } from "../i18n";
+import { addDays, blockStatus, parseDay, scheduledDay, weekOf } from "./calendar";
 import type { Plan } from "./plan";
 import { estimateMinutes, fmtMinutes } from "./prescription";
 
@@ -56,7 +57,7 @@ export function buildReminderEvents(p: {
       const date = addDays(today, i);
       if (!opts.weighDays.includes(parseDay(date).getDay()) || p.weighed?.has(date)) continue;
       const t = at(date, opts.weighTime ?? "07:00");
-      if (t > now) out.push({ at: t, title: "Dia de pesagem", body: "Em jejum, depois do banheiro. Um toque para registrar.", tag: `peso-${date}`, url: "#/corpo/novo/peso" });
+      if (t > now) out.push({ at: t, title: tr("Dia de pesagem"), body: tr("Em jejum, depois do banheiro. Um toque para registrar."), tag: `peso-${date}`, url: "#/corpo/novo/peso" });
     }
   }
   for (let i = 0; i < DAYS; i++) {
@@ -67,11 +68,11 @@ export function buildReminderEvents(p: {
     const done = trained.has(date) || skipped.has(date);
     if (opts.workout && !done) {
       const t = at(date, opts.workoutTime);
-      if (t > now) out.push({ at: t, title: `Hoje: ${day.key} · ${day.name}`, body: `${day.exercises.length} exercícios · ~${fmtMinutes(estimateMinutes(plan, day, 1))}. Bora!`, tag: `treino-${date}`, url: "#/inicio" });
+      if (t > now) out.push({ at: t, title: tr("Hoje: {0}", `${day.key} · ${day.name}`), body: tr("{0} exercícios · ~{1}. Bora!", day.exercises.filter((e) => (e.block ?? "main") === "main").length, fmtMinutes(estimateMinutes(plan, day, weekOf(plan, date)))), tag: `treino-${date}`, url: "#/inicio" });
     }
     if (opts.forgot && !done) {
       const t = at(date, opts.forgotTime);
-      if (t > now) out.push({ at: t, title: "Treinou hoje?", body: `O ${day.key} · ${day.name} ainda não foi registrado. Registre ou marque o motivo.`, tag: `esqueci-${date}`, url: `#/progresso/dia/${date}` });
+      if (t > now) out.push({ at: t, title: tr("Treinou hoje?"), body: tr("O {0} ainda não foi registrado. Registre ou marque o motivo.", `${day.key} · ${day.name}`), tag: `esqueci-${date}`, url: `#/progresso/dia/${date}` });
     }
   }
   if (opts.backup) {
@@ -80,7 +81,7 @@ export function buildReminderEvents(p: {
       if (parseDay(date).getDay() !== 0) continue;
       const t = at(date, "20:00");
       if (t > now && (!lastBackupAt || t - lastBackupAt >= WEEK_MS)) {
-        out.push({ at: t, title: "Hora do backup", body: "Seus treinos ficam só neste celular. Baixe o backup em Ajustes (1 toque).", tag: "backup", url: "#/ajustes/dados" });
+        out.push({ at: t, title: tr("Hora do backup"), body: tr("Baixe uma cópia dos seus treinos em Ajustes (1 toque)."), tag: "backup", url: "#/ajustes/dados" });
         break;
       }
     }

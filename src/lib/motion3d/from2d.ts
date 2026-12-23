@@ -194,7 +194,7 @@ export function staticShapes(shapes: Shape[] | undefined, m: Mapper): Static3[] 
         // estrutura: de lado, um par de barras (uma de cada lado do corpo); de frente, uma barra
         if (side) for (const x of [-0.2, 0.2]) out.push({ k: "bar", a: m.point(sh.a, x), b: m.point(sh.b, x), r: Math.max(0.012, w / 2), tone });
         else out.push({ k: "bar", a: m.point(sh.a), b: m.point(sh.b), r: Math.max(0.012, w / 2), tone });
-      } else out.push({ k: "slab", a: m.point(sh.a), b: m.point(sh.b), thick: w, width: side ? 0.34 : 0.3, tone });
+      } else out.push({ k: "slab", a: m.point(sh.a), b: m.point(sh.b), thick: w, width: side ? 0.27 : 0.3, tone });
     } else if (sh.k === "poly") {
       const pts = sh.pts.map(([x, y]) => [(x - m.cx) / 100, y / 100] as [number, number]);
       out.push({ k: "block", pts, plane: side ? "yz" : "xy", width: 0.42, tone });

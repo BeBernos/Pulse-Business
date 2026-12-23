@@ -14,7 +14,8 @@ import { e1rm } from "../lib/metrics";
 import { motionFor } from "../lib/motion";
 import { trail } from "../lib/motion/draw";
 import { MUSCLES, type MuscleId } from "../lib/muscles";
-import { fmtKg, restrictionFor } from "../lib/prescription";
+import { fmtReps } from "../lib/analytics";
+import { fmtKg, restrictionFor, timedSeconds } from "../lib/prescription";
 import { avgSpeed, fmtCardio, MACHINE_METRICS, METRICS as CARDIO_METRICS, type CardioMachine, type CardioValues } from "../lib/cardio";
 import { back, href } from "../router";
 
@@ -63,9 +64,15 @@ export function ExerciseDetail({ name }: { name: string }) {
   const restriction = restrictionFor(restrictions, name, today);
   const inPlan = stored?.plan.days.filter((d) => d.exercises.some((e) => e.name === name || e.sub === name)) ?? [];
   const kind = ex?.kind ?? "strength";
-  const METRICS = kind === "cardio" ? cardioMetrics(ex?.machine ?? "treadmill") : kind === "mobility" ? MOBILITY : STRENGTH;
+  // feito sempre por tempo (prancha): só o máximo por série; misturado, os segundos não entram no 1RM
+  const timed = (s: { targetReps: number | string }) => timedSeconds(s.targetReps) != null;
+  const allTimed = data.length > 0 && data.every((d) => d.sets.every(timed));
+  const METRICS = kind === "cardio" ? cardioMetrics(ex?.machine ?? "treadmill") : kind === "mobility" || allTimed ? MOBILITY : STRENGTH;
   const metric = picked && picked in METRICS ? picked : Object.keys(METRICS)[0];
-  const series = data.map(({ session, sets }) => ({ x: fmtShort(session.date), y: METRICS[metric].of(sets) }));
+  const series = data
+    .map((d) => (METRICS === STRENGTH ? { ...d, sets: d.sets.filter((s) => !timed(s)) } : d))
+    .filter((d) => d.sets.length)
+    .map(({ session, sets }) => ({ x: fmtShort(session.date), y: METRICS[metric].of(sets) }));
   const values = series.map((p) => p.y);
   const record = values.length ? Math.max(...values) : 0;
   const heat = new Map<MuscleId, number>([...(ex?.muscles?.secondary ?? []).map((m) => [m, 0.35] as const), ...(ex?.muscles?.primary ?? []).map((m) => [m, 1] as const)]);
@@ -153,7 +160,7 @@ export function ExerciseDetail({ name }: { name: string }) {
                 <div className="row wrap num" style={{ gap: 4, marginTop: 4 }}>
                   {kind === "cardio"
                     ? sets.map((s) => <span key={s.id} className="tag">{fmtCardio(s.cardio, ex?.machine) || "feito"}</span>)
-                    : sets.map((s) => <span key={s.id} className="tag">{s.kg != null ? fmtKg(s.kg) : tr("PC")}{tr("×")}{s.reps ?? "?"}{s.rir != null ? ` @${s.rir}` : ""}</span>)}
+                    : sets.map((s) => <span key={s.id} className="tag">{s.kg != null ? fmtKg(s.kg) : tr("PC")}{tr("×")}{fmtReps(s)}{s.rir != null ? ` @${s.rir}` : ""}</span>)}
                 </div>
               </div>
             </a>

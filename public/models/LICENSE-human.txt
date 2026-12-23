@@ -1,0 +1,4 @@
+human.glb — "Superhero Male" (Universal Base Characters, versão gratuita), por Quaternius (https://quaternius.com).
+Licença: CC0 1.0 Universal (domínio público), https://creativecommons.org/publicdomain/zero/1.0/
+Mudanças no Pulse: só o corpo (sem olhos, sobrancelhas e cor de pele), texturas reduzidas para 1024 px em WebP.
+Uso aprovado pelo autor em 26/11/2026 (exceção à regra de "desenho próprio": o movimento continua sendo do app).

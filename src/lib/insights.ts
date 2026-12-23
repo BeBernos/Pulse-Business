@@ -3,6 +3,7 @@ import { addDays, dayStatus, weekRange } from "./calendar";
 import { e1rm } from "./metrics";
 import type { MuscleId, MuscleMap } from "./muscles";
 import type { Plan } from "./plan";
+import type { CoachChange, SetGoal } from "./coach";
 import { prescribe, summarize } from "./prescription";
 
 interface S { id: string; date: string; startedAt: number; endedAt?: number; status?: string; pains?: { area: string; intensity: number }[]; exercises?: { name: string }[] }
@@ -57,13 +58,19 @@ export function weekReview(p: { from: string; today: string; plan?: Plan; sessio
 
 export interface PainAlert { area: string; times: number; of: number; max: number }
 
-/** Dor na mesma região em 2+ dos últimos `last` treinos finalizados (o registro é feito ao finalizar). */
+/** Dor na mesma região em 2+ dos últimos `last` treinos, ou acima do limite uma vez só nos 2 últimos (registro do Finalizar). */
 export function painAlerts(sessions: S[], last = 4): PainAlert[] {
   const recent = sessions.filter((s) => s.status === "done").sort((a, b) => b.startedAt - a.startedAt).slice(0, last);
   const by = new Map<string, number[]>();
-  for (const s of recent) for (const pn of s.pains ?? []) if (pn.intensity > 0) by.set(pn.area, [...(by.get(pn.area) ?? []), pn.intensity]);
+  const strong = new Set(recent.slice(0, 2).flatMap((s) => (s.pains ?? []).filter((p) => p.intensity > PAIN_LIMIT).map((p) => p.area)));
+  for (const s of recent) {
+    // a mesma região em dois exercícios do mesmo treino conta uma vez
+    const top = new Map<string, number>();
+    for (const pn of s.pains ?? []) if (pn.intensity > 0) top.set(pn.area, Math.max(top.get(pn.area) ?? 0, pn.intensity));
+    for (const [a, v] of top) by.set(a, [...(by.get(a) ?? []), v]);
+  }
   return [...by]
-    .filter(([, v]) => v.length >= 2)
+    .filter(([area, v]) => v.length >= 2 || strong.has(area))
     .map(([area, v]) => ({ area, times: v.length, of: recent.length, max: Math.max(...v) }))
     .sort((a, b) => b.max - a.max || b.times - a.times);
 }
@@ -183,4 +190,61 @@ export function planDiff(old: Plan, next: Plan): PlanDiff {
 /** Dias de treino dos últimos `back` dias (antes de hoje) sem treino nem motivo registrado — o Início pergunta "Treinou?". */
 export function missedDays(plan: Plan | undefined, today: string, trained: ReadonlySet<string>, skipped: ReadonlySet<string>, back = 7): string[] {
   return Array.from({ length: back }, (_, i) => addDays(today, i - back)).filter((d) => dayStatus(plan, d, today, trained, skipped) === "missed");
+}
+
+/** Mesmo treino do plano registrado duas vezes no mesmo dia (ex.: lançado de novo no iPhone e depois subido pelo Android). `extra` = o de menos séries. */
+export function duplicateSession<T extends { id: string; date: string; dayKey: string; freestyle?: boolean }>(sessions: readonly T[], sets: readonly { sessionId: string; done: boolean }[], ok: ReadonlySet<string> = new Set()): { keep: T; extra: T; keepSets: number; extraSets: number; key: string } | null {
+  const n = (id: string) => sets.filter((x) => x.sessionId === id && x.done).length;
+  const seen = new Map<string, T>();
+  for (const s of sessions) {
+    if (s.freestyle) continue;
+    const other = seen.get(`${s.date}|${s.dayKey}`);
+    seen.set(`${s.date}|${s.dayKey}`, s);
+    const key = other ? [other.id, s.id].sort().join("+") : "";
+    if (!other || ok.has(key)) continue;
+    const [keep, extra] = n(other.id) >= n(s.id) ? [other, s] : [s, other];
+    return { keep, extra, keepSets: n(keep.id), extraSets: n(extra.id), key };
+  }
+  return null;
+}
+
+/* ---------------- antes do treino (check-in) ---------------- */
+
+/** Como a pessoa chega ao treino: energia e sono em 3 níveis (0 baixo, 1 normal, 2 alto) e, se houver, uma dor de 0 a 10. */
+export interface CheckIn {
+  energy: 0 | 1 | 2;
+  sleep: 0 | 1 | 2;
+  pain?: { area: string; intensity: number };
+  /** Dias desde o treino anterior. */
+  idle?: number;
+  /** Ajustes do treinador aceitos ao começar (`lib/coach.ts`). */
+  changes?: CoachChange[];
+  /** Meta de reps por série (`setGoals` em `lib/coach.ts`). */
+  goals?: SetGoal[];
+}
+export const ENERGY_LABELS = ["Baixa", "Normal", "Alta"] as const;
+export const SLEEP_LABELS = ["Menos de 6 h", "6 a 7 h", "7 h ou mais"] as const;
+/** Dor aceita sem mudar o treino (a mesma do plano para o joelho). */
+export const PAIN_LIMIT = 3;
+export const PAIN_AREAS = ["Joelho esq.", "Joelho dir.", "Lombar", "Cotovelo dir.", "Cotovelo esq.", "Ombro"] as const;
+/** Aparecem ao tocar em "Outro". */
+export const PAIN_MORE = ["Quadril", "Posterior de coxa", "Panturrilha", "Tornozelo", "Costas", "Peito", "Pescoço", "Punho"] as const;
+
+/** "Leitura do treinador": frases em português com os números à parte (a tela passa cada uma por `tr`). */
+export function coachNotes(ci: CheckIn): [string, ...(string | number)[]][] {
+  const out: [string, ...(string | number)[]][] = [];
+  if (ci.idle != null && ci.idle >= 5) out.push(["{0} dias sem treinar. Na 1ª série de trabalho de cada exercício, deixe 1 rep a mais na reserva.", ci.idle]);
+  const p = ci.pain;
+  if (p && p.intensity > PAIN_LIMIT && p.area === "Outro") out.push(["Dor em {0}/10, acima do limite ({1}/10). Diga onde dói para eu trocar os exercícios que carregam o lugar.", p.intensity, PAIN_LIMIT]);
+  else if (p && p.intensity > PAIN_LIMIT) out.push(["{0} em {1}/10, acima do limite ({2}/10). Diminua a amplitude e troque o que doer hoje.", p.area, p.intensity, PAIN_LIMIT]);
+  else if (p && p.intensity > 0) out.push(["{0} em {1}/10, dentro do limite. Siga o plano e pare se piorar.", p.area, p.intensity]);
+  if (ci.energy === 0 && ci.sleep === 0) out.push(["Energia e sono baixos: repita as cargas da última vez e não suba nada hoje."]);
+  else if (ci.energy === 0 || ci.sleep === 0) out.push(["Prontidão abaixo do normal: comece pelas cargas da última vez e só suba se a 1ª série sair fácil."]);
+  else if (ci.energy === 2 && ci.sleep === 2) out.push(["Prontidão alta: dia bom para buscar o topo da faixa nos exercícios prioritários."]);
+  return out;
+}
+
+/** O check-in em uma linha, sempre em português (vai para o Claude). */
+export function checkinText(ci: CheckIn): string {
+  return [`energia ${ENERGY_LABELS[ci.energy].toLowerCase()}`, `sono ${SLEEP_LABELS[ci.sleep].toLowerCase()}`, ci.pain ? `dor ${ci.pain.area} ${ci.pain.intensity}/10` : "sem dor"].join(" · ");
 }

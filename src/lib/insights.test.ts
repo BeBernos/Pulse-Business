@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import seedJson from "../data/seed-plan.json";
-import { blockSummary, compareBest, exerciseTimes, missedDays, painAlerts, planDiff, weekReview } from "./insights";
+import { blockSummary, checkinText, coachNotes, compareBest, duplicateSession, exerciseTimes, missedDays, painAlerts, planDiff, weekReview } from "./insights";
 import { scheduledDay } from "./calendar";
 import { parsePlan, type Plan } from "./plan";
 
@@ -27,6 +27,9 @@ describe("insights", () => {
     const s = (i: number, pains: { area: string; intensity: number }[]) => ({ id: `s${i}`, date: "2026-11-0" + i, startedAt: i, status: "done", pains });
     const out = painAlerts([s(1, [{ area: "Joelho", intensity: 3 }]), s(2, []), s(3, [{ area: "Joelho", intensity: 5 }, { area: "Ombro", intensity: 2 }]), s(4, [])]);
     expect(out).toEqual([{ area: "Joelho", times: 2, of: 4, max: 5 }]);
+    // acima do limite avisa na primeira vez, mas só nos 2 últimos treinos
+    expect(painAlerts([s(1, []), s(2, [{ area: "Quadril", intensity: 8 }])])).toEqual([{ area: "Quadril", times: 1, of: 2, max: 8 }]);
+    expect(painAlerts([s(1, [{ area: "Quadril", intensity: 8 }]), s(2, []), s(3, [])])).toEqual([]);
   });
 
   it("tempo por exercício: intervalo desde a série anterior", () => {
@@ -66,5 +69,32 @@ describe("dias sem registro (Treinou?)", () => {
     const got = missedDays(seed, today, new Set([a]), new Set([b]));
     expect(got).toEqual(rest);
     expect(missedDays(undefined, today, new Set(), new Set())).toEqual([]);
+  });
+});
+
+describe("check-in antes do treino", () => {
+  it("lê energia, sono, dor e dias parado", () => {
+    expect(coachNotes({ energy: 1, sleep: 1, idle: 2 })).toEqual([]);
+    expect(coachNotes({ energy: 0, sleep: 0 }).map((n) => n[0])).toEqual(["Energia e sono baixos: repita as cargas da última vez e não suba nada hoje."]);
+    expect(coachNotes({ energy: 2, sleep: 0 })[0][0]).toMatch(/^Prontidão abaixo/);
+    expect(coachNotes({ energy: 2, sleep: 2 })[0][0]).toMatch(/^Prontidão alta/);
+    const n = coachNotes({ energy: 1, sleep: 1, pain: { area: "Joelho esq.", intensity: 5 }, idle: 6 });
+    expect(n.map((x) => x.slice(1))).toEqual([[6], ["Joelho esq.", 5, 3]]);
+    expect(coachNotes({ energy: 1, sleep: 1, pain: { area: "Lombar", intensity: 2 } })[0][0]).toMatch(/dentro do limite/);
+  });
+  it("vira uma linha para o Claude", () => {
+    expect(checkinText({ energy: 0, sleep: 2 })).toBe("energia baixa · sono 7 h ou mais · sem dor");
+    expect(checkinText({ energy: 1, sleep: 1, pain: { area: "Lombar", intensity: 4 } })).toBe("energia normal · sono 6 a 7 h · dor Lombar 4/10");
+  });
+});
+
+describe("duplicateSession", () => {
+  const s = (id: string, date = "2026-12-18", dayKey = "D", freestyle = false) => ({ id, date, dayKey, freestyle });
+  const sets = [...Array(5)].map((_, i) => ({ sessionId: i < 3 ? "a" : "b", done: true }));
+  it("mesmo dia e mesmo treino: aponta o de menos séries; livre, outro treino ou já confirmado não", () => {
+    expect(duplicateSession([s("b"), s("a")], sets)).toMatchObject({ keep: { id: "a" }, extra: { id: "b" }, keepSets: 3, extraSets: 2 });
+    expect(duplicateSession([s("b"), s("a", "2026-12-18", "E"), s("c", "2026-12-19")], sets)).toBeNull();
+    expect(duplicateSession([s("b", undefined, undefined, true), s("a", undefined, undefined, true)], sets)).toBeNull();
+    expect(duplicateSession([s("b"), s("a")], sets, new Set(["a+b"]))).toBeNull();
   });
 });

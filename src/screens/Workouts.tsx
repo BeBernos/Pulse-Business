@@ -2,7 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ExThumb } from "../components/ExThumb";
 import { Icon } from "../components/Icon";
 import { PageHead, Section, Sheet, toast, toastError } from "../components/ui";
-import { activeSession, dayColor, savePlan, setSetting, startFreestyle, startSession } from "../db";
+import { activeSession, dayColor, savePlan, setSetting, startFreestyle } from "../db";
 import { useActivePlan, usePlans, useRestrictions, useToday } from "../hooks";
 import { newPlan } from "../lib/builder";
 import { blockStatus, fmtShort, scheduledKey, weekLabel, weekOf, weekRange } from "../lib/calendar";
@@ -44,8 +44,7 @@ export function Workouts() {
       if (active) return go("treino");
       const day = plan?.days.find((d) => d.key === key);
       if (!stored || !day) return;
-      await startSession(stored, day, week, today, restrictions);
-      go("treino");
+      go("antes", day.key);
     } catch (e) {
       toastError(e);
     }

@@ -122,7 +122,7 @@ export function cardioMinutes(text: string | null | undefined): number {
  * transições entre exercícios, aquecimento geral e cardio. Exercícios restritos ficam de fora.
  * Unilaterais por lado contam a execução em dobro.
  */
-export function estimateMinutes(plan: Plan, day: PlanDay, week: number, skip: (name: string) => boolean = () => false): number {
+export function estimateMinutes(plan: Plan, day: PlanDay, week: number, skip: (name: string) => boolean = () => false, maxWork: (i: number) => number = () => Infinity): number {
   let sec = (day.warmup?.length ?? 0) * WARMUP_ITEM_SEC;
   const groups = supersetGroups(day.exercises);
   day.exercises.forEach((ex, i) => {
@@ -132,8 +132,9 @@ export function estimateMinutes(plan: Plan, day: PlanDay, week: number, skip: (n
       sec += (p.cardio.min ?? 20) * 60 + TRANSITION_SEC;
       return;
     }
-    const work = p.sets.filter((s) => s.kind === "work").length;
-    const warm = p.sets.length - work;
+    const planned = p.sets.filter((s) => s.kind === "work").length;
+    const work = Math.min(planned, maxWork(i));
+    const warm = p.sets.length - planned;
     // série por tempo (prancha, alongamento): o tempo da meta no lugar da execução padrão
     const exec = (timedSeconds(p.sets.find((s) => s.kind === "work")?.reps ?? "") ?? SET_SEC) * (ex.perSide ? 2 : 1);
     // no superset só se descansa depois do último exercício da rodada

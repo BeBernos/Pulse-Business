@@ -9,35 +9,38 @@ import { SkipPicker } from "../components/SkipPicker";
 import { activeSession, addDoneSet, db, dayColor, deleteSession, startFreestyle, startSession, unskipDay, type Session } from "../db";
 import { useActivePlan, useLibrary, useMeasures, useRestrictions, useToday, useTrainingData } from "../hooks";
 import { blockSummary, compareBest, exerciseTimes } from "../lib/insights";
-import { adherence, doneMuscleVolume, loadHistory, personalRecords, weeklyStats } from "../lib/analytics";
+import { adherence, doneMuscleVolume, fmtReps, loadHistory, personalRecords, strengthSets, weeklyStats } from "../lib/analytics";
 import { addDays, dayStatus, fmtLong, fmtShort, monthGrid, monthLabel, scheduledDay, weekOf, type DayStatus } from "../lib/calendar";
-import { avgRestSec, e1rm, fmtDuration, fmtVolume, volume } from "../lib/metrics";
+import { avgRestSec, fmtDuration, fmtVolume, volume } from "../lib/metrics";
 import { MUSCLES, VOLUME_ZONE, type MuscleId } from "../lib/muscles";
 import { fmtCardio } from "../lib/cardio";
 import { fmtKg, fmtRest, timedSeconds } from "../lib/prescription";
 import { back, go, href } from "../router";
-import { NumInput, TimeVsPlan } from "./Workout";
+import { NumInput } from "./workout/sets";
+import { TimeVsPlan } from "./workout/sheets";
 import { ExThumb } from "../components/ExThumb";
+import { Evolution } from "./Evolution";
 
 import { lang, tr } from "../i18n";
-type Tab = "calendario" | "analises" | "sessoes" | "cargas";
+type Tab = "evolucao" | "calendario" | "sessoes" | "cargas";
 const FATIGUE = ["😌", "🙂", "😐", "😮‍💨", "🥵"];
 const WD = ["S", "T", "Q", "Q", "S", "S", "D"];
 const WD_EN = ["M", "T", "W", "T", "F", "S", "S"];
 
 export function Progress({ tab, param }: { tab?: string; param?: string }) {
-  const current: Tab = tab === "analises" || tab === "sessoes" || tab === "cargas" ? tab : "calendario";
+  // Pulse 2: a Evolução abre primeiro e leva as análises do período embaixo ("analises" antigo cai nela); "dia/<data>" continua sendo o calendário
+  const current: Tab = tab === "sessoes" || tab === "cargas" || tab === "calendario" ? tab : tab === "dia" ? "calendario" : "evolucao";
   return (
     <div className="screen">
       <PageHead title={tr("Progresso")} right={<ClaudeButton />} />
       <Segmented
         value={current}
-        options={[{ value: "calendario", label: tr("Calendário") }, { value: "analises", label: tr("Análises") }, { value: "sessoes", label: tr("Sessões") }, { value: "cargas", label: tr("Cargas") }]}
+        options={[{ value: "evolucao", label: tr("Evolução") }, { value: "calendario", label: tr("Calendário") }, { value: "sessoes", label: tr("Sessões") }, { value: "cargas", label: tr("Cargas") }]}
         onChange={(v) => go("progresso", v)}
       />
       <div style={{ marginTop: 16 }}>
+        {current === "evolucao" && <><Evolution /><h3 className="evo-h">{tr("Histórico do período")}</h3><Analytics /></>}
         {current === "calendario" && <Calendar openDate={tab === "dia" ? param : undefined} />}
-        {current === "analises" && <Analytics />}
         {current === "sessoes" && <Sessions />}
         {current === "cargas" && <Loads />}
       </div>
@@ -226,19 +229,6 @@ function Analytics() {
   for (const m of Object.keys(targets) as MuscleId[]) if (!perWeek.has(m)) perWeek.set(m, 0);
   const maxPW = Math.max(1, ...perWeek.values(), ...Object.values(targets).map((v) => v ?? 0));
   const heat = new Map([...perWeek].map(([m, v]) => [m, Math.min(1, v / Math.max(VOLUME_ZONE.max, maxPW))]));
-  const prs = personalRecords(data.sessions as never, data.sets as never).filter((p) => p.date >= from);
-
-  // exercícios que mais evoluíram (1RM estimado: primeira x última sessão no período)
-  const byEx = new Map<string, { first: number; last: number; n: number }>();
-  for (const s of sessions) {
-    const top = new Map<string, number>();
-    for (const x of sets.filter((y) => y.sessionId === s.id)) top.set(x.exercise, Math.max(top.get(x.exercise) ?? 0, e1rm(x.kg ?? 0, x.reps ?? 0, x.rir)));
-    for (const [ex, v] of top) {
-      const cur = byEx.get(ex);
-      byEx.set(ex, cur ? { ...cur, last: v, n: cur.n + 1 } : { first: v, last: v, n: 1 });
-    }
-  }
-  const gains = [...byEx].filter(([, v]) => v.n >= 2 && v.first > 0).map(([ex, v]) => ({ ex, pct: ((v.last - v.first) / v.first) * 100 })).sort((a, b) => b.pct - a.pct).slice(0, 5);
 
   if (!data.sessions.length)
     return <div className="card small muted">{tr("As análises aparecem depois do primeiro treino registrado.")}</div>;
@@ -287,32 +277,6 @@ function Analytics() {
         </div>
       </div>
 
-      <Section title={tr("Recordes no período ({0})", prs.length)} />
-      {prs.length ? (
-        <div className="group">
-          {prs.slice(0, 10).map((p) => (
-            <a key={`${p.exercise}-${p.sessionId}`} className="item" href={href("exercicio", p.exercise)}>
-              <span className="ico" style={{ ["--c" as string]: "var(--amber)" }}><Icon name="trophy" size={18} /></span>
-              <div className="grow"><div className="t ellipsis">{p.exercise}</div><div className="s">{p.kg != null ? fmtKg(p.kg) : tr("PC")} {tr("kg ×")} {p.reps} · {fmtShort(p.date)}</div></div>
-              <span className="tag warn">{p.kind === "e1rm" ? `1RM ${fmtKg(Math.round(p.value))}` : `${fmtKg(p.value)} kg`}</span>
-            </a>
-          ))}
-        </div>
-      ) : <div className="card small muted">{tr("Nenhum recorde no período ainda.")}</div>}
-
-      {gains.length > 0 && (
-        <>
-          <Section title={<Term id="e1rm">{tr("Quem mais evoluiu (1RM estimado)")}</Term>} />
-          <div className="group">
-            {gains.map((g) => (
-              <a key={g.ex} className="item" href={href("exercicio", g.ex)}>
-                <div className="grow t ellipsis">{g.ex}</div>
-                <span className={`tag ${g.pct >= 0 ? "ok" : "danger"}`}>{g.pct >= 0 ? "+" : ""}{g.pct.toFixed(1).replace(".", ",")}%</span>
-              </a>
-            ))}
-          </div>
-        </>
-      )}
       <BlockCompare plans={plans ?? []} activeId={stored?.id} today={today} data={data} weights={weights ?? []} />
       <div className="tiny dim" style={{ marginTop: 10 }}>{tr("Semanas começam na segunda. Adesão = treinos feitos ÷ agendados (descansos e dias futuros não contam).")}</div>
     </div>
@@ -446,8 +410,8 @@ export function SessionDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   if (session === undefined || !sets) return <div className="screen" />;
   if (!session) return <div className="screen"><BackHeader title={tr("Treino não encontrado")} onBack={() => go("progresso", "sessoes")} /></div>;
-  // séries de musculação (mobilidade e cardio ficam fora de séries/volume)
-  const done = sets.filter((s) => s.done && s.kind === "work" && !s.mode);
+  // séries de musculação (aquecimento, mobilidade e cardio ficam fora de séries/volume)
+  const done = strengthSets(sets, [session]);
   const prs = data ? personalRecords(data.sessions as never, data.sets as never).filter((p) => p.sessionId === id) : [];
 
   return (
@@ -510,7 +474,7 @@ export function SessionDetail({ id }: { id: string }) {
                     {list.map((s) =>
                       s.mode === "cardio" ? <span key={s.id} className="tag accent">{fmtCardio(s.cardio, ex.machine) || "feito"}</span>
                       : s.mode === "mobility" ? <span key={s.id} className="tag">{s.reps ?? "?"}{timedSeconds(s.targetReps) != null ? " s" : ""}{ex.perSide ? "/lado" : ""}</span>
-                      : <span key={s.id} className="set-pill" data-w={s.kind === "warmup" || undefined}>{s.kg != null ? fmtKg(s.kg) : tr("PC")}{tr("×")}{s.reps ?? "?"}{s.rir != null ? <small> @{s.rir}</small> : null}</span>,
+                      : <span key={s.id} className="set-pill" data-w={s.kind === "warmup" || undefined}>{s.kg != null ? fmtKg(s.kg) : tr("PC")}{tr("×")}{fmtReps(s)}{s.rir != null ? <small> @{s.rir}</small> : null}</span>,
                     )}
                   </div>
                   {list.filter((s) => s.note).map((s) => <div key={s.id} className="tiny muted">{tr("✎ Série")} {s.setIndex + 1}: {s.note}</div>)}

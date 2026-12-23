@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { Icon } from "./components/Icon";
 import { ToastHost } from "./components/ui";
@@ -10,24 +10,48 @@ import { uploadNotes } from "./lib/feedback";
 import { db, MEASURE_TYPES, type MeasureType } from "./db";
 import { useWide } from "./hooks";
 import { href, useRoute } from "./router";
-import { Body, MeasureDetail } from "./screens/Body";
-import { Photos } from "./screens/Photos";
-import { PulsoScreen } from "./screens/Pulso";
-import { ClaudeScreen } from "./screens/Claude";
-import { ExerciseDetail } from "./screens/ExerciseDetail";
-import { ExerciseGroup, Exercises } from "./screens/Exercises";
 import { Home } from "./screens/Home";
-import { MotionGallery } from "./screens/MotionGallery";
-import { DayEditor, ProgramEditor } from "./screens/ProgramEditor";
-import { Progress, SessionDetail } from "./screens/Progress";
-import { Feedback } from "./screens/Feedback";
-import { MesaScreen } from "./screens/Mesa";
-import { ImportPlan, Settings } from "./screens/Settings";
-import { Workout } from "./screens/Workout";
-import { Workouts } from "./screens/Workouts";
-import { Summary } from "./screens/Summary";
+import { PulsoScreen } from "./screens/Pulso";
 
 import { tr } from "./i18n";
+
+const loaders: (() => Promise<unknown>)[] = [];
+/** Telas em arquivos próprios: o app abre só com o Início; as outras chegam logo depois (`preloadScreens`). */
+function chunk<M extends object>(load: () => Promise<M>) {
+  loaders.push(load);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return <K extends keyof M>(name: K) => lazy(() => load().then((m) => ({ default: m[name] as M[K] & ComponentType<any> }), () => ({ default: LoadFailed as unknown as M[K] & ComponentType<any> })));
+}
+/** Arquivo da tela não veio (sem internet na primeira vez, ou versão trocada no meio): recarregar resolve. */
+function LoadFailed() {
+  return <div className="screen"><div className="card stack"><div className="bold">{tr("Não consegui abrir esta tela")}</div><button className="btn primary" onClick={() => location.reload()}>{tr("Tentar de novo")}</button></div></div>;
+}
+const body = chunk(() => import("./screens/Body"));
+const editor = chunk(() => import("./screens/ProgramEditor"));
+const exercises = chunk(() => import("./screens/Exercises"));
+const progress = chunk(() => import("./screens/Progress"));
+const settings = chunk(() => import("./screens/Settings"));
+const Workout = chunk(() => import("./screens/Workout"))("Workout");
+const CheckInScreen = chunk(() => import("./screens/CheckIn"))("CheckInScreen");
+const Summary = chunk(() => import("./screens/Summary"))("Summary");
+const Workouts = chunk(() => import("./screens/Workouts"))("Workouts");
+const ExerciseDetail = chunk(() => import("./screens/ExerciseDetail"))("ExerciseDetail");
+const Photos = chunk(() => import("./screens/Photos"))("Photos");
+const ClaudeScreen = chunk(() => import("./screens/Claude"))("ClaudeScreen");
+const Feedback = chunk(() => import("./screens/Feedback"))("Feedback");
+const MesaScreen = chunk(() => import("./screens/Mesa"))("MesaScreen");
+const MotionGallery = chunk(() => import("./screens/MotionGallery"))("MotionGallery");
+const Body = body("Body"), MeasureDetail = body("MeasureDetail");
+const ProgramEditor = editor("ProgramEditor"), DayEditor = editor("DayEditor");
+const Exercises = exercises("Exercises"), ExerciseGroup = exercises("ExerciseGroup");
+const Progress = progress("Progress"), SessionDetail = progress("SessionDetail");
+const Settings = settings("Settings"), ImportPlan = settings("ImportPlan");
+
+/** Com o Início já desenhado, busca as outras telas uma por uma: a primeira troca de aba não espera nada. */
+async function preloadScreens(): Promise<void> {
+  for (const load of loaders) await load().catch(() => undefined);
+}
+
 const TABS = [
   { id: "inicio", label: "Início", icon: "home" },
   { id: "treinos", label: "Treinos", icon: "dumbbell" },
@@ -51,17 +75,28 @@ export function App() {
     window.addEventListener("online", up);
     return () => window.removeEventListener("online", up);
   }, []);
+  useEffect(() => {
+    const t = window.setTimeout(preloadScreens, 1500);
+    return () => window.clearTimeout(t);
+  }, []);
   // grupo do exercício aberto (para a lista ao lado, no PC)
   const exGroup = useLiveQuery(async () => (wide && page === "exercicio" && a ? (await db.exercises.get(a))?.group ?? null : null), [wide, page, a]);
 
   let screen;
   let tab = page;
+  let atmosPage = false;
   switch (page) {
     case "treino":
       screen = <Workout />;
+      atmosPage = true;
       break;
     case "resumo":
       screen = <Summary id={a ?? ""} />;
+      atmosPage = true;
+      break;
+    case "antes":
+      screen = <CheckInScreen dayKey={a} />;
+      atmosPage = true;
       break;
     case "treinos":
       if (a === "programa" && b) screen = <ProgramEditor id={b} />;
@@ -78,6 +113,8 @@ export function App() {
       break;
     case "progresso":
       screen = <Progress tab={a} param={b} />;
+      // Evolução (Pulse 2): painel escuro com a névoa da Atmosfera
+      atmosPage = !a || a === "evolucao";
       break;
     case "historico":
       // links antigos (antes do Pulse) usavam o número da sessão: 57 → "m00000057"
@@ -114,6 +151,7 @@ export function App() {
     default:
       screen = <Home />;
       tab = "inicio";
+      atmosPage = true;
   }
 
   // PC: lista à esquerda e detalhe à direita (exercício, sessão, análise do Claude)
@@ -133,9 +171,9 @@ export function App() {
   const isSplit = wide && content.type === "div" && (content.props as { className?: string }).className === "split";
 
   return (
-    <div className={`app${page === "treino" || page === "resumo" ? " focus" : ""}`}>
-      <div className={`content${isSplit ? " split-wrap" : ""}`}>{content}</div>
-      {page !== "treino" && page !== "resumo" && (
+    <div className={`app${page === "treino" || page === "resumo" || page === "antes" ? " focus" : ""}${atmosPage ? " atmos" : ""}`}>
+      <div className={`content${isSplit ? " split-wrap" : ""}`}><Suspense fallback={<div className="screen" />}>{content}</Suspense></div>
+      {page !== "treino" && page !== "resumo" && page !== "antes" && (
         <div className="tabbar">
           <a className="side-only side-brand" href={href("inicio")} aria-label={tr("Pulse — início")}><span className="dot" />{tr("Pulse")}</a>
           <nav>
@@ -162,7 +200,7 @@ export function App() {
       <UpdatePrompt />
       <WhatsNew />
       <LiveWorkout />
-      <OfflinePill />
+      {page !== "treino" && <OfflinePill />}
       <ToastHost />
     </div>
   );

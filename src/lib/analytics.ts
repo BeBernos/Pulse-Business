@@ -1,6 +1,7 @@
 import { addDays, mondayOf } from "./calendar";
 import { e1rm } from "./metrics";
 import { muscleVolume, type MuscleId, type MuscleMap } from "./muscles";
+import { timedSeconds } from "./prescription";
 
 /** Recorte mínimo de sessão/série que as análises precisam (sem depender do Dexie). */
 export interface ASession {
@@ -20,6 +21,26 @@ export interface ASet {
   rir: number | null;
   completedAt?: number;
 }
+
+/**
+ * Séries que valem para força (volume, recordes, 1RM, cargas): de trabalho, feitas, fora do aquecimento e da volta
+ * à calma do plano. Série por tempo (45 s) continua contando como série, mas os segundos não viram repetições.
+ */
+export function strengthSets<T extends { sessionId: string; exOrder: number; kind: string; done: boolean; mode?: string; reps: number | null; targetReps?: number | string | null }>(
+  sets: readonly T[],
+  sessions: readonly { id: string; exercises?: readonly { block?: string }[] }[],
+): T[] {
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  return sets
+    .filter((x) => {
+      const block = byId.get(x.sessionId)?.exercises?.[x.exOrder]?.block;
+      return x.done && x.kind === "work" && !x.mode && block !== "warmup" && block !== "cooldown";
+    })
+    .map((x) => (timedSeconds(x.targetReps ?? "") != null ? { ...x, reps: null } : x));
+}
+
+/** Repetições como aparecem na tela: "10" ou "45 s". */
+export const fmtReps = (x: { reps: number | null; targetReps?: number | string | null }) => `${x.reps ?? "?"}${timedSeconds(x.targetReps ?? "") != null ? " s" : ""}`;
 
 export interface WeekStat {
   week: string; // segunda-feira da semana
@@ -162,7 +183,7 @@ export function loadHistory(sessions: { id: string; date: string; startedAt: num
   const per = new Map<string, { date: string; at: number; sets: typeof sets }[]>();
   for (const s of sets) {
     const ses = byId.get(s.sessionId);
-    if (!ses) continue;
+    if (!ses || (s.kg == null && s.reps == null)) continue; // só tempo (prancha): não tem carga para lembrar
     const list = per.get(s.exercise) ?? [];
     let day = list.find((d) => d.at === ses.startedAt);
     if (!day) list.push((day = { date: ses.date, at: ses.startedAt, sets: [] }));

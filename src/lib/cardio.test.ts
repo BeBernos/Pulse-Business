@@ -16,13 +16,14 @@ describe("cardio e mobilidade", () => {
     const car = LIBRARY.filter((e) => e.group === "Cardio");
     expect(mob.length).toBeGreaterThanOrEqual(20);
     expect(mob.every((e) => e.kind === "mobility")).toBe(true);
-    expect(car.map((e) => e.machine)).toEqual(["treadmill", "treadmill", "bike", "stairs", "stairs"]);
+    expect(car.map((e) => e.machine)).toEqual(["treadmill", "treadmill", "treadmill", "bike", "stairs", "stairs", "outdoor", "outdoor"]);
     expect(new Set(LIBRARY.map((e) => e.name)).size).toBe(LIBRARY.length); // sem nome repetido
     // Fase 3b (Marina): Pilates solo + aparelhos e Funcional
     const pil = LIBRARY.filter((e) => e.group === "Pilates");
-    expect(pil.filter((e) => e.equipment === "Colchonete")).toHaveLength(16);
-    expect(new Set(pil.map((e) => e.equipment))).toEqual(new Set(["Colchonete", "Reformer", "Cadillac", "Chair"]));
-    expect(LIBRARY.filter((e) => e.group === "Funcional")).toHaveLength(14);
+    expect(pil.filter((e) => e.equipment === "Colchonete")).toHaveLength(51); // + 35 na leva de 26/11
+    expect(pil.filter((e) => e.equipment === "Reformer")).toHaveLength(30);
+    expect(new Set(pil.map((e) => e.equipment))).toEqual(new Set(["Colchonete", "Reformer", "Cadillac", "Chair", "Barrel"]));
+    expect(LIBRARY.filter((e) => e.group === "Funcional")).toHaveLength(59);
   });
 
   it("plano: block e cardio opcionais; planos antigos seguem válidos", () => {
@@ -51,6 +52,7 @@ describe("cardio e mobilidade", () => {
     expect(fmtCardio({ floors: 80, level: 8 }, "stairs", "Z2")).toBe("80 andares · nível 8 · Z2");
     expect(avgSpeed({ km: 3, min: 30 })).toBe(6);
     expect(guessMachine("Spinning Bike")).toBe("bike");
+    expect(guessMachine("Outdoor Run")).toBe("outdoor");
     expect(cleanCardio({ min: 20, km: -1, foo: 3, bpm: "x" })).toEqual({ min: 20 });
   });
 });

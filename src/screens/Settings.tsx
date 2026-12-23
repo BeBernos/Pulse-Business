@@ -3,19 +3,18 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { applyLang, syncNow } from "../sync";
 import { AsyncButton, BackHeader, Section, Segmented, Sheet, Stepper, Toggle, copyText, downloadText, toast, toastError } from "../components/ui";
-import { currentLoads, db, exportBackup, importBackup, importPlan, MEASURE_TYPES, setSetting } from "../db";
+import { db, exportBackup, importBackup, importPlan, MEASURE_TYPES, setSetting } from "../db";
 import { useActivePlan, useSettings } from "../hooks";
 import { planDiff, type PlanDiff } from "../lib/insights";
 import { fmtShort, isoDay, weekRange } from "../lib/calendar";
 import { parsePlan, type ParseResult } from "../lib/plan";
 import { back, go, href } from "../router";
-import { disableReminders, enableReminders, pushSupported, syncReminders, testReminder } from "../push";
+import { askPermission, disableReminders, enableReminders, isIOS, pushSupported, syncReminders, testReminder } from "../push";
 import type { AppSettings } from "../db";
-import { libraryForPrompt, PROMPT_FOR_CLAUDE } from "../lib/claudePrompt";
-import { loadsForPrompt } from "../lib/analytics";
 import { currentAccount } from "../account";
 import { AccountSettings } from "./Pulso";
-import { ReleaseNotes } from "../components/WhatsNew";
+import { ReleaseNotes } from "../components/ReleaseNotes";
+import { copyPlanInstructions } from "../planText";
 import { TermText } from "../components/Term";
 import { GLOSSARY, type TermId } from "../lib/glossary";
 
@@ -35,7 +34,7 @@ function Reminders() {
   return (
     <>
       {!pushSupported() ? (
-        <div className="card small muted">{tr("Este navegador não suporta notificações. Instale o app pelo Chrome no Android.")}</div>
+        <div className="card small muted">{isIOS() ? tr("No iPhone os avisos só funcionam com o Pulse na Tela de Início: no Safari, Compartilhar → Adicionar à Tela de Início.") : tr("Este navegador não suporta notificações. Instale o app pelo Chrome no Android.")}</div>
       ) : (
         <div className="group">
           <div className="item">
@@ -109,6 +108,7 @@ export function Settings({ sec }: { sec?: string }) {
   const [terms, setTerms] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [connector, setConnector] = useState(false);
+  const [health, setHealth] = useState(false);
   if (!settings) return <div className="screen" />;
 
   const page = SECTIONS.find((x) => x.id === sec);
@@ -181,9 +181,13 @@ export function Settings({ sec }: { sec?: string }) {
           <div className="grow"><div className="t">{tr("Descanso padrão")}</div><div className="s">{tr("Para exercícios adicionados na hora (s)")}</div></div>
           <div style={{ width: 150 }}><Stepper label={tr("Descanso padrão")} value={settings.defaultRest} step={15} min={15} max={600} onChange={(v) => setSetting("defaultRest", v)} /></div>
         </div>
-        <div className="item"><div className="grow t">{tr("Vibrar no fim do descanso")}</div><Toggle label={tr("Vibrar")} checked={settings.vibrate} onChange={(v) => setSetting("vibrate", v)} /></div>
-        <div className="item"><div className="grow t">{tr("Som no fim do descanso")}</div><Toggle label={tr("Som")} checked={settings.sound} onChange={(v) => setSetting("sound", v)} /></div>
-        <div className="item"><div className="grow"><div className="t">{tr("Treino na barra de notificações")}</div><div className="s">{tr("Ao sair do app: séries feitas, até que horas vai o descanso e aviso quando acabar")}</div></div><Toggle label={tr("Notificação do treino")} checked={settings.liveNotify && (typeof Notification === "undefined" || Notification.permission !== "denied")} onChange={async (v) => { if (v && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission(); if (v && typeof Notification !== "undefined" && Notification.permission === "denied") toast(tr("As notificações do Pulse estão bloqueadas nos ajustes do Android.")); await setSetting("liveNotify", v); }} /></div>
+        {!isIOS() && <div className="item"><div className="grow t">{tr("Vibrar no fim do descanso")}</div><Toggle label={tr("Vibrar")} checked={settings.vibrate} onChange={(v) => setSetting("vibrate", v)} /></div>}
+        <div className="item"><div className="grow"><div className="t">{tr("Som no fim do descanso")}</div>{isIOS() && <div className="s">{tr("Com o app aberto. No modo silencioso o iPhone cala o som")}</div>}</div><Toggle label={tr("Som")} checked={settings.sound} onChange={(v) => setSetting("sound", v)} /></div>
+        {isIOS() ? (
+          <div className="item"><div className="grow"><div className="t">{tr("Aviso do fim do descanso")}</div><div className="s">{tr("Notificação mesmo com a tela apagada. Precisa de internet")}</div></div><Toggle label={tr("Aviso do fim do descanso")} checked={settings.liveNotify && typeof Notification !== "undefined" && Notification.permission === "granted"} onChange={async (v) => { try { if (v) await askPermission(); await setSetting("liveNotify", v); } catch (e) { toastError(e); } }} /></div>
+        ) : (
+          <div className="item"><div className="grow"><div className="t">{tr("Treino na barra de notificações")}</div><div className="s">{tr("Ao sair do app: séries feitas, até que horas vai o descanso e aviso quando acabar")}</div></div><Toggle label={tr("Notificação do treino")} checked={settings.liveNotify && (typeof Notification === "undefined" || Notification.permission !== "denied")} onChange={async (v) => { if (v && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission(); if (v && typeof Notification !== "undefined" && Notification.permission === "denied") toast(tr("As notificações do Pulse estão bloqueadas nos ajustes do Android.")); await setSetting("liveNotify", v); }} /></div>
+        )}
         <div className="item"><div className="grow"><div className="t">{tr("Manter tela acesa no treino")}</div><div className="s">{tr("Evita o cronômetro parar com a tela bloqueada")}</div></div><Toggle label={tr("Tela acesa")} checked={settings.keepAwake} onChange={(v) => setSetting("keepAwake", v)} /></div>
       </div>
 
@@ -282,6 +286,13 @@ export function Settings({ sec }: { sec?: string }) {
             <Icon name="chevron" size={16} />
           </button>
         )}
+        {currentAccount() && isIOS() && (
+          <button className="item" onClick={() => setHealth(true)}>
+            <span className="ico" style={{ ["--c" as string]: "var(--violet)" }}><Icon name="scale" size={18} /></span>
+            <div className="grow" style={{ textAlign: "left" }}><div className="t">{tr("Peso e sono do app Saúde")}</div><div className="s">{tr("Um atalho do iPhone manda sozinho, sem digitar")}</div></div>
+            <Icon name="chevron" size={16} />
+          </button>
+        )}
         <AsyncButton className="item" busyLabel={tr("Gerando…")} onClick={async () => { downloadText(`treino-backup-${isoDay()}.json`, await exportBackup()); await markBackup(); toast(tr("Backup baixado")); }}>
           <span className="ico" style={{ ["--c" as string]: "var(--blue)" }}><Icon name="download" size={18} /></span>
           <div className="grow" style={{ textAlign: "left" }}><div className="t">{tr("Baixar backup")}</div><div className="s">{tr("Planos, treinos, séries, medidas")}</div></div>
@@ -300,6 +311,7 @@ export function Settings({ sec }: { sec?: string }) {
       <Sheet open={news} onClose={() => setNews(false)}><ReleaseNotes /></Sheet>
       <Sheet open={trashOpen} onClose={() => setTrashOpen(false)}>{trashOpen && <TrashList />}</Sheet>
       <Sheet open={connector} onClose={() => setConnector(false)}>{connector && <ClaudeConnector />}</Sheet>
+      <Sheet open={health} onClose={() => setHealth(false)}>{health && <HealthShortcut />}</Sheet>
       <Sheet open={terms} onClose={() => setTerms(false)}>
         <div className="stack" style={{ gap: 18 }}>{(Object.keys(GLOSSARY) as TermId[]).map((id) => <TermText key={id} id={id} />)}</div>
       </Sheet>
@@ -315,13 +327,6 @@ export function Settings({ sec }: { sec?: string }) {
       </Sheet>
     </div>
   );
-}
-
-/** Instruções para o Claude montar um plano: formato + biblioteca (sem vetados) + suas cargas. `ask` vai no fim (o pedido). */
-export async function copyPlanInstructions(ask?: string): Promise<boolean> {
-  const [exercises, flags, loads] = await Promise.all([db.exercises.toArray(), db.flags.toArray(), currentLoads()]);
-  const text = [PROMPT_FOR_CLAUDE, libraryForPrompt(exercises, new Set(flags.filter((f) => f.type === "vetoed").map((f) => f.exercise))), loadsForPrompt(loads, isoDay()), ask].filter(Boolean).join("\n\n");
-  return copyText(text);
 }
 
 export function ImportPlan() {
@@ -445,17 +450,59 @@ function TrashList() {
   );
 }
 
-/** Conector do Claude: gera o endereço secreto (aparece uma vez) para colar em claude.ai → Conectores. */
-function ClaudeConnector() {
+/** Endereço secreto por pessoa (conector do Claude, atalho do iPhone): aparece uma vez, ao gerar. */
+function useSecretUrl(name: "mcp" | "atalho") {
   const [on, setOn] = useState<boolean | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const call = async (method: "GET" | "POST" | "DELETE") => {
-    const r = await fetch("./api/mcp/token", { method, credentials: "same-origin", headers: method === "GET" ? undefined : { "content-type": "application/json" }, body: method === "POST" ? "{}" : undefined });
+    const r = await fetch(`./api/${name}/token`, { method, credentials: "same-origin", headers: method === "GET" ? undefined : { "content-type": "application/json" }, body: method === "POST" ? "{}" : undefined });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || `Servidor respondeu ${r.status}.`);
     return d as { on?: boolean; url?: string };
   };
   useEffect(() => { call("GET").then((d) => setOn(!!d.on)).catch(toastError); }, []);
+  return {
+    on, url,
+    create: async () => { const d = await call("POST"); setUrl(d.url ?? null); setOn(true); },
+    off: async () => { await call("DELETE"); setOn(false); setUrl(null); },
+  };
+}
+
+function SecretUrlBox({ url, warn }: { url: string; warn: string }) {
+  return (
+    <div className="card stack" style={{ gap: 8 }}>
+      <code className="small" style={{ wordBreak: "break-all" }}>{url}</code>
+      <button className="btn sm" onClick={async () => toast((await copyText(url)) ? tr("Endereço copiado") : tr("Não consegui copiar"))}><Icon name="copy" size={16} /> {tr("Copiar endereço")}</button>
+      <div className="tiny muted">{warn}</div>
+    </div>
+  );
+}
+
+/** Atalho do iPhone: peso e sono do app Saúde chegam sozinhos (worker/atalho.js). */
+function HealthShortcut() {
+  const { on, url, create, off } = useSecretUrl("atalho");
+  return (
+    <div className="stack">
+      <div className="title-md">{tr("Peso e sono do app Saúde")}</div>
+      <p className="small muted" style={{ margin: 0 }}>{tr("Um atalho do iPhone manda o peso e o sono de hoje. O sono já chega marcado antes do treino, e um peso anotado à mão vale mais que o do atalho.")}</p>
+      <ol className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+        <li>{tr("Toque em “Gerar endereço” e copie.")}</li>
+        <li>{tr("No app Atalhos, crie um atalho com “Buscar Amostras de Saúde”: tipo Peso, ordenar pela data mais recente, limite 1.")}</li>
+        <li>{tr("Adicione “Obter Conteúdo do URL”: cole o endereço, método POST, corpo JSON, campo peso (texto) = o valor da amostra. Para o sono, campo sono = horas dormidas.")}</li>
+        <li>{tr("Em Automação, rode o atalho todo dia depois de acordar, sem perguntar.")}</li>
+      </ol>
+      {url && <SecretUrlBox url={url} warn={tr("Aparece só agora. Este endereço só grava peso e sono: não lê seus dados.")} />}
+      <AsyncButton className="btn primary block" busyLabel={tr("Gerando…")} onClick={create}>
+        {on ? tr("Gerar endereço novo (o antigo para de funcionar)") : tr("Gerar endereço")}
+      </AsyncButton>
+      {on && <AsyncButton className="btn ghost block" busyLabel={tr("Desligando…")} onClick={async () => { await off(); toast(tr("Atalho desligado")); }}>{tr("Desligar o atalho")}</AsyncButton>}
+    </div>
+  );
+}
+
+/** Conector do Claude: gera o endereço secreto (aparece uma vez) para colar em claude.ai → Conectores. */
+function ClaudeConnector() {
+  const { on, url, create, off } = useSecretUrl("mcp");
   return (
     <div className="stack">
       <div className="title-md">{tr("Conector do Claude")}</div>
@@ -465,17 +512,11 @@ function ClaudeConnector() {
         <li>{tr("No claude.ai: Configurações → Conectores → Adicionar conector personalizado → nome “Pulse” → cole o endereço.")}</li>
         <li>{tr("Numa conversa, ligue o conector Pulse e peça: “analise meu treino e monte o próximo bloco”.")}</li>
       </ol>
-      {url && (
-        <div className="card stack" style={{ gap: 8 }}>
-          <code className="small" style={{ wordBreak: "break-all" }}>{url}</code>
-          <button className="btn sm" onClick={async () => toast((await copyText(url)) ? tr("Endereço copiado") : tr("Não consegui copiar"))}><Icon name="copy" size={16} /> {tr("Copiar endereço")}</button>
-          <div className="tiny muted">{tr("Aparece só agora. Quem tiver este endereço lê e publica o seu treino: não compartilhe.")}</div>
-        </div>
-      )}
-      <AsyncButton className="btn primary block" busyLabel={tr("Gerando…")} onClick={async () => { const d = await call("POST"); setUrl(d.url ?? null); setOn(true); }}>
+      {url && <SecretUrlBox url={url} warn={tr("Aparece só agora. Quem tiver este endereço lê e publica o seu treino: não compartilhe.")} />}
+      <AsyncButton className="btn primary block" busyLabel={tr("Gerando…")} onClick={create}>
         {on ? tr("Gerar endereço novo (o antigo para de funcionar)") : tr("Gerar endereço")}
       </AsyncButton>
-      {on && <AsyncButton className="btn ghost block" busyLabel={tr("Desligando…")} onClick={async () => { await call("DELETE"); setOn(false); setUrl(null); toast(tr("Conector desligado")); }}>{tr("Desligar o conector")}</AsyncButton>}
+      {on && <AsyncButton className="btn ghost block" busyLabel={tr("Desligando…")} onClick={async () => { await off(); toast(tr("Conector desligado")); }}>{tr("Desligar o conector")}</AsyncButton>}
     </div>
   );
 }

@@ -15,31 +15,40 @@
 
 # Pulse
 
-**Pulse is a strength-training app (PWA) that turns a structured program into today's workout, logs every set, explains
-every exercise with its own 2D/3D animation, and hands the results back to an AI coach (Claude) to build the next block.**
+**Pulse is a strength-training app (PWA) that turns a structured program into today's workout, adjusts it to how you feel,
+gives every set a goal, explains every exercise with its own animation, and hands the results back to an AI coach (Claude)
+to build the next block.**
 
-It was built for a real athlete and is used at the gym every training day: 24 releases, two accounts in the household,
-programs of 13 weeks with deloads and supersets, and an offline-first design that never loses a set — even with no
-signal in the gym's basement.
+It was built for a real athlete and is used at the gym every training day: 58 releases, two accounts in the household,
+training blocks with goals, deloads and supersets, and an offline-first design that keeps every set on the phone first, even
+with no signal in the gym's basement.
 
-**At a glance:** 24 releases · 300+ exercises animated in 2D/3D · 506 tests · offline-first · EN/PT per account
+**At a glance:** 58 releases · 446 exercises animated in 2D/3D · 690 tests · offline-first · iPhone, Android and desktop · EN/PT per account
 
-> The live demo runs with a **fictitious athlete** (Rafael) in week 4 of a 13-week block, generated in your browser with
-> dates that always move with today's calendar. No account, no server — nothing leaves your browser.
+> The live demo runs with a **fictitious athlete** (Rafael) in week 9 of a 13-week block, generated in your browser, in your
+> browser's language, with dates that always move with today's calendar. No account, no server: nothing leaves your browser.
 
 ## What it does
 
 <p align="center"><img src="docs/images/features-1-en.png" alt="" width="100%"></p>
 <p align="center"><img src="docs/images/features-2-en.png" alt="" width="100%"></p>
 
-<p align="center"><img src="docs/images/demo.gif" width="300" alt=""><br><i>Start today's workout, tick the sets — a personal record pops up on the spot — then progress and body.</i></p>
+<p align="center"><img src="docs/images/demo.gif" width="300" alt=""><br><i>Answer how you feel, log the sets, finish with a target for next time, then progress and body.</i></p>
 
 **In detail**
-- **Training** — sets, reps, RIR, rest, deloads, supersets (A1/A2), warm-ups, cardio and mobility from the week's prescription;
-  rest timer, "same as last time", plate math, exercise swaps, instant records (estimated 1RM), a live notification.
-- **Library** — 300+ exercises with how-to text in English and Portuguese and hand-made 2D/3D animations.
-- **Progress & body** — calendar with reasons for skipped days, adherence, volume per muscle vs. targets, block comparison,
-  load history, weight average, measurements, body fat (Navy / RFM), lean mass, FFMI, progress photos.
+- **Before** — a short check-in (energy, sleep, pain, time available). The coach reads it with your last loads and proposes
+  changes: a step up when you hit the top of the range, a set less on a rough day, a swap when something hurts, a shorter
+  session that keeps the main lifts. Each change can be switched off.
+- **During** — one screen per exercise with the current set in big numbers: goal per set (8, 8, 8 last time becomes 9, 8, 8),
+  "+1 rep", RIR, plate math, swipe between exercises, supersets (A1/A2), step-by-step warm-up, cardio, "It hurt here" and
+  records (estimated 1RM) on the spot.
+- **After** — load and reps to aim for next time, exercise by exercise; a question the next morning if something hurt; a
+  light week when loads drop with poor sleep.
+- **Progress** — estimated strength, records, sets per muscle against the block's target, plateaus with a proposal you can
+  apply to the plan, calendar with reasons for skipped days, block comparison.
+- **Body** — weight average, measurements, body fat (Navy / RFM), lean mass, FFMI, progress photos.
+- **Library** — 446 exercises (gym, mobility, cardio, Pilates and functional) with how-to text in English and Portuguese and
+  hand-made 2D/3D animations; a few already have their own video.
 - **Accounts** — private per-person data, passkeys, sign-in with a 6-letter code, a 3-day trash with restore.
 
 ## How it works
@@ -47,18 +56,22 @@ signal in the gym's basement.
 <p align="center"><img src="docs/images/architecture-en.png" alt="" width="100%"></p>
 
 Pulse is an **offline-first React app**: everything is written to the device first and synced later, because gyms rarely have
-signal. Two Workers sit behind it — a thin one at the new address that proxies `/api/*`, and the original one that owns
-accounts, sync, photos, reminders, the MCP server and the bridge to the nutrition app.
+signal. Two Workers sit behind it: a thin one at the public address that proxies `/api/*`, and the original one that owns
+accounts, sync, photos, notifications, the MCP server and the bridge to the nutrition app.
 
-**On the device** — React 19 + TypeScript + Vite. Each person has their own IndexedDB (Dexie). A middleware stamps every write with a timestamp and a dirty flag and turns deletes into tombstones, so the sync layer only ships what changed. Pure, tested logic lives in `src/lib` (calendar, prescription, plates, analytics, body composition, the plan schema).
+**On the device** — React 19 + TypeScript + Vite. Each person has their own IndexedDB (Dexie). A middleware stamps every write with a timestamp and a dirty flag and turns deletes into tombstones, so the sync layer only ships what changed. Pure, tested logic lives in `src/lib` (calendar, prescription, plates, analytics, body composition, the plan schema). Only Home ships in the first load; the other screens arrive right after.
 
-**The motion engine** — `src/lib/motion` describes movement families with parameters and key poses and solves limbs with two-bone inverse kinematics; `src/lib/motion3d` turns the same frames into bone directions for a smooth three.js body whose muscles are painted by a shader. One table maps every exercise to its motion, enforced by a test.
+**The coach** — Plain rules, no model at runtime. `src/lib/coach.ts` turns the check-in and the last sessions into adjustments and goals per set, learning each machine's real weight step from the history; `fit.ts` trims a session to the minutes available, from least to most important; `progress.ts` finds plateaus and decides when a light week is due. `liveNext.ts` is the single rule for "what is the next set", shared by the screen and the notification.
+
+**The motion engine** — `src/lib/motion` describes movement families with parameters and key poses and solves limbs with two-bone inverse kinematics; `src/lib/motion3d` turns the same frames into bone directions for a smooth three.js body whose muscles are painted by a shader. One table maps every exercise to its motion, enforced by a test. When an exercise has its own short video, the video takes over and is cached offline only if it is in the current plan.
 
 **At the edge** — `/api/sync` accepts batches of `{t, k, u, v}` (table, key, timestamp, value) — highest timestamp wins — and copies anything deleted into a 3-day trash first. Auth issues hashed session tokens in strict cookies; passwords arrive already derived on the device (PBKDF2, 600k iterations) to fit the free plan's CPU budget.
 
-**The AI loop** — A structured report (`log@1`) or the MCP tool `contexto_de_treino` gives Claude loads, RIR, pain, skipped days and body data; `publicar_plano` validates the next block with the app's own Zod schema and shows what changes before anything is published.
+**Notifications** — Web Push written on WebCrypto (VAPID + `aes128gcm`), no dependency. Reminders come from a cron; the end of the rest comes from a Durable Object alarm, because an iPhone freezes the app when the screen goes dark. A refusal by Apple or Google is stored with its reason.
 
-**Integrations** — Over a service binding, Pulse keeps one official body weight with the nutrition app (Mesa), answers its "did you train today?", sends cardio calories and a 21-day training schedule.
+**The AI loop** — A structured report (`log@1`) or the MCP tool `contexto_de_treino` gives Claude loads, RIR, pain, skipped days and body data; `publicar_plano` validates the next block with the app's own Zod schema and shows what changes before anything is published; `gravar_analise` writes the review back into the app.
+
+**Integrations** — Over a service binding, Pulse keeps one official body weight with the nutrition app (Mesa), answers its "did you train today?", sends cardio calories and a 21-day training schedule. An iPhone shortcut can post weight and sleep from the Health app (experimental).
 
 ### The flow
 
@@ -69,7 +82,9 @@ accounts, sync, photos, reminders, the MCP server and the bridge to the nutritio
 | Decision | Why |
 |---|---|
 | **Offline first, sync later** | A set must never be lost to a bad signal. |
-| **Animations from data, not video** | One consistent style, no licensing, 300+ exercises from a dozen movement families. |
+| **Animations from data first** | One consistent style, no licensing, 446 exercises covered. Own videos replace the drawing one by one. |
+| **The coach proposes, the person decides** | Nothing changes a load or the plan without a visible switch or button. |
+| **An alarm on the server for the rest timer** | iOS suspends web apps with the screen off; a phone-side timer would never ring. |
 | **Heavy crypto on the device** | The free Workers plan allows ~10 ms of CPU; PBKDF2 at 600k iterations runs on the phone. |
 | **Copy-and-verify migrations** | Data never gets lost: old databases are copied and checked, never rewritten in place. |
 
@@ -81,7 +96,7 @@ SimpleWebAuthn, and every row in D1 carries the owner's `user_id`. Details in [S
 
 ## Engineering highlights
 
-- **506 tests** (Vitest): calendar, prescription, plates, analytics, body composition, the plan schema, translation
+- **690 tests** (Vitest): calendar, prescription, the coach, plates, analytics, body composition, the plan schema, translation
   coverage, motion data for every exercise, the Worker against a D1 on `node:sqlite`, and IndexedDB with `fake-indexeddb`.
 - **Data never gets lost** — local format changes are copy-and-verify migrations, never in-place rewrites; the previous
   app's database is migrated and checked, never altered.
@@ -94,7 +109,7 @@ SimpleWebAuthn, and every row in D1 carries the owner's `user_id`. Details in [S
 ## Tech stack
 
 React 19 · TypeScript · Vite · Dexie (IndexedDB) · Zod · three.js · Workbox · SimpleWebAuthn · Cloudflare Workers · D1 · KV ·
-Cron Triggers · Web Push · Model Context Protocol (MCP) · Claude · Vitest · Playwright
+Durable Objects · Cron Triggers · Web Push · Model Context Protocol (MCP) · Claude · Vitest · Playwright
 
 ## Read more
 

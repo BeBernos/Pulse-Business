@@ -25,7 +25,7 @@ export function groupsFor(focus: "strength" | "pilates" | null | undefined) {
   return [...first.map((n) => GROUPS.find((g) => g.name === n)!), ...GROUPS.filter((g) => !first.includes(g.name))];
 }
 
-export const EQUIPMENT = ["Barra", "Halter", "Máquina", "Cabo", "Smith", "Peso Corporal", "Elástico", "Colchonete", "Reformer", "Cadillac", "Chair", "Kettlebell", "Medicine Ball", "Caixa", "Corda Naval", "TRX"];
+export const EQUIPMENT = ["Barra", "Halter", "Máquina", "Cabo", "Smith", "Peso Corporal", "Elástico", "Colchonete", "Reformer", "Cadillac", "Chair", "Barrel", "Kettlebell", "Medicine Ball", "Caixa", "Corda Naval", "TRX"];
 export const PATTERNS = [
   "Press Horizontal",
   "Press Inclinado",

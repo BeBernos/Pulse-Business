@@ -31,6 +31,9 @@ async function hasUserData(): Promise<boolean> {
   return (await db.sessions.count()) + (await db.measures.count()) + (await db.plans.count()) > 0;
 }
 
+// iPhone ignora user-scalable=no: a pinça é barrada aqui (pedido do Rafael, 18/12)
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+
 async function boot() {
   // idioma antes de qualquer tela (também na de entrar, sem conta): cópia no aparelho, depois o ajuste da pessoa
   setLang(localLang());
@@ -39,18 +42,17 @@ async function boot() {
   const name = account ? dbNameFor(account.id) ?? `pulso-${account.id}` : LOCAL_DB;
   openDb(name);
   await ensureSeeded();
-  // só vale o ajuste gravado de fato (aparelho novo ainda sem sincronizar fica com a cópia do aparelho)
-  const saved = (await db.settings.get("lang"))?.value;
-  if (saved === "pt" || saved === "en") {
-    if (saved !== localLang()) rememberLang(saved);
-    setLang(saved);
-  }
-
   // demonstração pública (build com VITE_DEMO=1): atleta fictício, sem conta nem servidor
   if (import.meta.env.VITE_DEMO) {
     const demo = await import("./demo");
     await demo.seedDemo();
     demo.seloDemo();
+  }
+  // só vale o ajuste gravado de fato (aparelho novo ainda sem sincronizar fica com a cópia do aparelho)
+  const saved = (await db.settings.get("lang"))?.value;
+  if (saved === "pt" || saved === "en") {
+    if (saved !== localLang()) rememberLang(saved);
+    setLang(saved);
   }
 
   let failed: MigrationError | null = null;
@@ -83,13 +85,14 @@ async function boot() {
       })
       .catch(() => undefined);
   }
+  // vídeos dos exercícios do plano ativo para o treino sem internet (só esses, nunca a biblioteca toda)
+  import("./videocache").then((m) => m.keepPlanVideos()).catch(() => undefined);
   // lembretes: reagenda os próximos 14 dias a cada abertura (silencioso se desligado/sem rede)
   import("./push").then((m) => m.syncReminders()).catch(() => undefined);
 
   // sem conta: aparelho novo (ou que já saiu da conta) → entrar; com dados do app antigo → app + "Ativar o Pulse"
   const gate = !import.meta.env.VITE_DEMO && !failed && !account && (wasActivated() || !(await hasUserData()));
-  if (import.meta.env.VITE_DEMO) markSeenIfNew();
-  if (gate) markSeenIfNew();
+  if (gate || import.meta.env.VITE_DEMO) markSeenIfNew();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       {failed ? (

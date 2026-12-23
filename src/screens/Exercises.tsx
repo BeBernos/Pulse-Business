@@ -2,7 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useDeferredValue, useState } from "react";
 import { BodyFigure } from "../components/BodyFigure";
 import { Icon } from "../components/Icon";
-import { MotionFigure } from "../components/MotionFigure";
+import { ExThumb } from "../components/ExThumb";
 import type { MuscleMap } from "../lib/muscles";
 import { AsyncButton, BackHeader, PageHead, Sheet, Toggle, toast } from "../components/ui";
 import { addCustomExercise, db } from "../db";
@@ -105,7 +105,7 @@ function ExerciseList({ items, inPlan, flagged }: { items: { name: string; group
         const vetoed = e.vetoed || flagged?.get(e.name) === "vetoed";
         return (
           <a key={e.name} className={`item ${vetoed ? "off" : ""}`} href={href("exercicio", e.name)}>
-            <div className="thumb"><MotionFigure name={e.name} group={e.group} muscles={e.muscles} animate={false} aspect={1} label="" /></div>
+            <ExThumb name={e.name} size={54} group={e.group} muscles={e.muscles} />
             <div className="grow">
               <div className="t">{e.name}</div>
               <div className="row wrap" style={{ gap: 5, marginTop: 4 }}>
