@@ -22,22 +22,23 @@ export const PROMPT_FOR_CLAUDE = `Quando eu pedir um plano de treino para o meu 
 - Supersets: mesmo "superset" (ex.: "S1") em exercícios consecutivos; o descanso do último vale para a rodada.
 - Divisão: "schedule" por dia da semana, OU "rotation": { "pattern": ["A","B","C",null] } para ciclo (null = descanso).
 - startDate em AAAA-MM-DD; a semana 1 é a semana (seg–dom) que contém essa data.
+- Ciclo (bloco): de 4 a 6 semanas, com a última de deload ("deloadWeeks": [última]) e "goal" com o objetivo do ciclo em UMA frase mensurável (ex.: "Barbell Deadlift 150 kg × 3 e deltoide lateral 16 séries/semana"). No fim do ciclo o app pede a revisão comparando com esse objetivo. O app avisa (não bloqueia) fora disso.
 - Metas de volume do bloco em "volumeTargets": séries por semana por músculo (principal 1, secundário ½), com os ids: peito_sup, peito, delt_ant, delt_lat, delt_post, manguito, dorsal, costas_media, trapezio_sup, lombar, biceps, braquial, triceps, antebraco, abdomen, obliquos, gluteo, gluteo_medio, quadriceps, posterior, adutores, gastrocnemio, soleo. Ex.: { "delt_lat": 16, "peito_sup": 10 }.
 - Explique as escolhas DENTRO do JSON (o app mostra): "rationale" do bloco (summary = a lógica do bloco; priorities = músculos/áreas a melhorar e por quê; method = séries, repetições, RIR, descanso e progressão e por quê), "focus" em cada dia e "why" em cada exercício principal (por que ele, por que essas séries/reps).
 - Aquecimento/volta à calma com exercícios da biblioteca (grupo Mobilidade): "block": "warmup" ou "cooldown", em ordem no início/fim do dia. Alongamento por tempo: reps "30 s" (perSide=true se for por lado).
 - Pilates (grupo Pilates: colchonete, Reformer, Cadillac, Chair) e Funcional (grupo Funcional): nomes exatos da biblioteca; reps ou tempo ("45 s"), descanso curto.
-- Cardio com métricas (grupo Cardio: Treadmill, Treadmill Incline Walk, Stationary Bike, ClimbMill, StairMaster): um exercício com "cardio": { "min": 20, "kmh": 6, "incline": 8, "level": 7, "bpm": 120, "zone": "Z2" } (só as metas que importam). No treino eu registro tempo, distância, FC, kcal etc.
+- Cardio com métricas (grupo Cardio: Treadmill, Treadmill Walk, Treadmill Incline Walk, Stationary Bike, ClimbMill, StairMaster, Outdoor Run, Outdoor Walk): um exercício com "cardio": { "min": 20, "kmh": 6, "incline": 8, "level": 7, "bpm": 120, "zone": "Z2" } (só as metas que importam). No treino eu registro tempo, distância, FC, kcal etc.
 
 {
   "format": "app-treino/plan@1",
-  "block": { "id": "2026-nov-jan", "name": "Nov–Jan 2026", "startDate": "2026-10-26", "weeks": 8, "deloadWeeks": [8],
-             "weekLabels": { "1": "C1 · Tipo 1" }, "goal": "...", "notes": "..." },
+  "block": { "id": "2026-nov-jan", "name": "Nov–Jan 2026", "startDate": "2026-10-26", "weeks": 6, "deloadWeeks": [6],
+             "weekLabels": { "1": "C1 · Tipo 1" }, "goal": "Barbell Deadlift 150 kg × 3 e deltoide lateral 16 séries/semana", "notes": "..." },
   "schedule": { "mon": "A", "tue": "B", "wed": null, "thu": "C", "fri": "D", "sat": "E", "sun": null },
   "deload": { "setsFactor": 0.5 },
   "days": [
     { "key": "A", "name": "Push", "color": "#FF3B5C", "focus": "peito superior e ombro lateral",
       "exercises": [
-        { "name": "Running in place", "block": "warmup", "sets": 1, "reps": "2 min", "restSec": 0 },
+        { "name": "Cat-Cow", "block": "warmup", "sets": 1, "reps": 8, "restSec": 0 },
         { "name": "Band Shoulder Dislocates", "block": "warmup", "sets": 2, "reps": 10, "restSec": 15 },
         { "name": "45° Incline Dumbbell Bench Press", "sets": 4, "reps": 6, "restSec": 180, "rir": "1–3", "main": true,
           "why": "prioridade do bloco: peitoral superior; 4×6 pesado para força com volume moderado" },

@@ -13,6 +13,649 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.37.1",
+    date: "2026-12-23",
+    title: "Avisos no iPhone",
+    items: ["Corrigido o motivo de a Apple recusar os avisos: lembretes, fim do descanso e a notificação de teste."],
+    en: {
+      title: "Notifications on iPhone",
+      items: ["Fixed what made Apple refuse the notifications: reminders, end of rest and the test notification."],
+    },
+  },
+  {
+    version: "1.37.0",
+    date: "2026-12-23",
+    title: "Abre mais leve",
+    items: [
+      "O app abre carregando cerca de 30% menos: as outras telas chegam logo depois do Início.",
+      "No desenho e no 3D a descida agora leva o dobro da subida, como deve ser no treino.",
+      "Por dentro: a tela de treino foi dividida e a regra da próxima série ficou uma só, na tela e na notificação.",
+    ],
+    en: {
+      title: "Opens lighter",
+      items: [
+        "The app opens loading about 30% less: the other screens arrive right after Home.",
+        "In the drawing and in 3D, lowering now takes twice as long as lifting, as it should in training.",
+        "Under the hood: the workout screen was split, and the next-set rule is now a single one, on screen and in the notification.",
+      ],
+    },
+  },
+  {
+    version: "1.36.0",
+    date: "2026-12-23",
+    title: "Cada treino termina com uma decisão",
+    items: [
+      "O fim do treino mostra o alvo da próxima vez, com carga e repetições de cada exercício, no lugar das toneladas.",
+      "Botão \"+1 rep\" ao lado de Concluir série, e um sinal de = nas séries concluídas sem mexer nos números.",
+      "Concluir série fica sempre à vista: a figura começa menor e encolhe depois da primeira série.",
+      "\"Doeu aqui\", nos três pontos do exercício: a dor fica ligada a ele e volta na próxima vez, com carga menor se passou de 3.",
+      "No dia seguinte a um treino com dor, o Início pergunta se voltou ao normal. Se não voltou, o que carrega a região vai mais leve por 7 dias.",
+      "Semana leve sugerida quando a carga cai em dois treinos, com sono ruim e pouca disposição.",
+      "Platô agora vem com uma proposta (descanso, repetições ou troca) e o botão Aplicar no plano.",
+    ],
+    en: {
+      title: "Every workout ends with a decision",
+      items: [
+        "The end of the workout shows the target for next time, with load and reps for each exercise, instead of tonnes.",
+        "A \"+1 rep\" button next to Complete set, and an = sign on sets completed without touching the numbers.",
+        "Complete set is always in sight: the figure starts smaller and shrinks after the first set.",
+        "\"It hurt here\", in the exercise's three dots: the pain stays linked to it and comes back next time, with a lighter load if it was above 3.",
+        "The day after a workout with pain, Home asks if it is back to normal. If not, whatever loads that area goes lighter for 7 days.",
+        "A light week is suggested when loads drop in two workouts, with poor sleep and low energy.",
+        "Plateaus now come with a proposal (rest, reps or swap) and an Apply to plan button.",
+      ],
+    },
+  },
+  {
+    version: "1.35.0",
+    date: "2026-12-23",
+    title: "O treinador puxa a próxima repetição",
+    items: [
+      "Meta por série: fez 8, 8, 8 na última vez, a meta de hoje é 9, 8, 8. Ela aparece antes de começar e em cada série.",
+      "Dois treinos seguidos na falha: a meta vira repetir as mesmas reps deixando 1 na reserva, e a carga que o plano subiria fica segura.",
+      "\"Quanto tempo você tem?\": escolha os minutos e o treino é cortado do menos importante para o mais. Os principais e as prioridades ficam.",
+      "Treino que ficou para trás aparece no Início, com o botão Fazer hoje. Dá também para levar os principais dele ao começar outro treino.",
+      "A previsão de tempo dessa tela usa o seu ritmo de verdade nos últimos treinos.",
+    ],
+    en: {
+      title: "The coach pulls the next rep",
+      items: [
+        "Goals per set: did 8, 8, 8 last time, today's goal is 9, 8, 8. It shows before you start and on each set.",
+        "Two workouts in a row to failure: the goal becomes repeating the same reps with 1 in reserve, and a load increase in the plan is held back.",
+        "\"How much time do you have?\": pick the minutes and the workout is cut from least to most important. Main and priority lifts stay.",
+        "A workout left behind shows on Home with a Do it today button. You can also take its main lifts along when starting another workout.",
+        "The time estimate on that screen uses your real pace from recent workouts.",
+      ],
+    },
+  },
+  {
+    version: "1.34.0",
+    date: "2026-12-23",
+    title: "Feito para o iPhone",
+    items: [
+      "Fim do descanso com a tela apagada: o iPhone recebe uma notificação. Ligue em Ajustes → Treino e academia.",
+      "Notificação de teste: se o iPhone recusar, o app mostra o motivo e tenta se recadastrar sozinho.",
+      "O bipe do descanso toca no iPhone por cima da música. No modo silencioso ele fica mudo.",
+      "O resumo do treino diz se ele já está guardado na nuvem ou só neste celular.",
+      "Se o mesmo treino aparecer duas vezes no mesmo dia, o Início pergunta qual apagar.",
+      "Em teste: um atalho do iPhone pode mandar peso e sono do app Saúde (Ajustes → Seus dados).",
+    ],
+    en: {
+      title: "Made for the iPhone",
+      items: [
+        "End of rest with the screen off: the iPhone gets a notification. Turn it on in Settings → Training and gym.",
+        "Test notification: if the iPhone refuses it, the app shows why and tries to register again on its own.",
+        "The rest beep plays on iPhone over your music. In silent mode it stays mute.",
+        "The workout summary says whether it is saved to the cloud or only on this phone.",
+        "If the same workout shows up twice on the same day, Home asks which one to delete.",
+        "Experimental: an iPhone shortcut can send weight and sleep from the Health app (Settings → Your data).",
+      ],
+    },
+  },
+  {
+    version: "1.33.0",
+    date: "2026-12-23",
+    title: "Números e sugestões certas",
+    items: [
+      "O treinador aprende o salto de carga de cada aparelho pelo seu histórico. Quando o próximo peso é um salto grande demais, ele mantém a carga e pede uma repetição a mais.",
+      "Aquecimento não recebe mais sugestão de carga nem conta em volume e recordes.",
+      "Exercício parado há 3 semanas ou mais volta com carga menor, mesmo quando o plano traz a carga.",
+      "Séries por tempo (ex.: 45 s) não contam mais como 45 repetições.",
+      "Dor: \"Outro\" agora pergunta onde é, e uma dor acima de 3/10 já aparece no Início na primeira vez.",
+      "Trocar exercício não sugere mais o que está vetado ou suspenso.",
+      "Lembretes no idioma do app e com a duração da semana certa.",
+      "Cardio: corrida e caminhada ao ar livre e caminhada na esteira.",
+    ],
+    en: {
+      title: "Numbers and suggestions you can trust",
+      items: [
+        "The coach learns each machine's real weight step from your history. When the next weight is too big a jump, it keeps the load and asks for one more rep.",
+        "Warm-ups no longer get load suggestions or count towards volume and records.",
+        "An exercise you haven't done for 3 weeks or more comes back lighter, even when the plan sets the load.",
+        "Timed sets (e.g. 45 s) no longer count as 45 reps.",
+        "Pain: \"Other\" now asks where it is, and pain above 3/10 shows on Home the first time.",
+        "Swapping an exercise no longer suggests vetoed or suspended ones.",
+        "Reminders follow the app language and use the right week's duration.",
+        "Cardio: outdoor run and walk, and treadmill walk.",
+      ],
+    },
+  },
+  {
+    version: "1.32.2",
+    date: "2026-12-18",
+    title: "Sem zoom no celular",
+    items: ["A tela não amplia mais com pinça nem toque duplo no celular."],
+    en: { title: "No zoom on the phone", items: ["The screen no longer zooms in with a pinch or double tap on the phone."] },
+  },
+  {
+    version: "1.32.1",
+    date: "2026-12-18",
+    title: "Carga certa ao concluir e aviso completo no Finalizar",
+    items: [
+      "Ao concluir uma série sem digitar, o app grava a mesma carga que mostra: a série 1 puxa a série 1 da última vez, a 2 puxa a 2 e assim por diante. Antes podia gravar a carga da última série da vez anterior (ex.: mostrava 40 kg e gravava 30).",
+      "O botão \"Série feita\" da notificação também puxa a carga e as reps da última vez.",
+      "No Finalizar, o aviso de séries sem marcar agora lista também o cardio (ex.: a escada), não só os outros exercícios.",
+    ],
+    en: {
+      title: "Right load when completing and a full check on Finish",
+      items: [
+        "When you complete a set without typing, the app saves the same load it shows: set 1 takes set 1 from last time, set 2 takes set 2, and so on. Before, it could save the load of last time's final set (e.g. it showed 40 kg and saved 30).",
+        "The notification's \"Set done\" button also takes last time's load and reps.",
+        "On Finish, the unmarked sets check now also lists cardio (e.g. the stair climber), not only the other exercises.",
+      ],
+    },
+  },
+  {
+    version: "1.32.0",
+    date: "2026-12-16",
+    title: "Um visual só e Progresso mais enxuto",
+    items: [
+      "O visual Clássico saiu: o app fica só com a Atmosfera, que já era o padrão. A opção \"Visual\" sumiu dos Ajustes.",
+      "Com isso, o treino ativo é sempre a tela única (a série da vez em número grande, a tabela embaixo e o desenho ou 3D). O alternador Lista | Série saiu.",
+      "A aba Análises entrou na Evolução: embaixo dela, \"Histórico do período\" traz os treinos, o volume por semana, os músculos do período e a comparação entre blocos. Recordes e quem mais evoluiu ficam só em cima, sem repetir.",
+    ],
+    en: {
+      title: "One look and a leaner Progress",
+      items: [
+        "The Classic look is gone: the app keeps only Atmosphere, which was already the default. The \"Look\" option left Settings.",
+        "So the active workout is always the single screen (the current set in big numbers, the table below and the drawing or 3D). The List | Set switch is gone.",
+        "The Analytics tab moved into Trends: below it, \"Period history\" has your workouts, weekly volume, the period's muscles and the block comparison. Records and top gains stay only at the top, without repeating.",
+      ],
+    },
+  },
+  {
+    version: "1.31.0",
+    date: "2026-12-16",
+    title: "Ciclos com objetivo e revisão",
+    items: [
+      "O Início mostra o ciclo atual: em que semana você está, o objetivo do ciclo e a faixa das semanas com o deload marcado.",
+      "Os ciclos agora seguem um combinado: de 4 a 6 semanas, a última de deload e um objetivo em uma frase. O Claude recebe essa regra, e o app avisa (sem bloquear) quando um plano foge dela.",
+      "No fim do ciclo, \"Pedir a revisão do ciclo ao Claude\" manda o relatório do ciclo inteiro. O Claude compara com o objetivo e grava a revisão pelo conector, e o cartão do fim do ciclo passa a abrir essa revisão.",
+    ],
+    en: {
+      title: "Cycles with a goal and a review",
+      items: [
+        "Home shows the current cycle: which week you're in, the cycle's goal and the strip of weeks with the deload marked.",
+        "Cycles now follow one rule: 4 to 6 weeks, the last one a deload, and a one-sentence goal. Claude gets this rule, and the app warns (without blocking) when a plan breaks it.",
+        "At the end of the cycle, \"Ask Claude for the cycle review\" sends the whole cycle's report. Claude compares it with the goal and saves the review through the connector, and the end-of-cycle card then opens that review.",
+      ],
+    },
+  },
+  {
+    version: "1.30.0",
+    date: "2026-12-16",
+    title: "Evolução: sua força num painel",
+    items: [
+      "Progresso abre na nova aba Evolução, escura e direta: um número grande com a variação da sua força estimada (as últimas 4 semanas contra as 8 anteriores), recordes do mês, séries da semana e quantos exercícios estão parados.",
+      "O mapa muscular mostra a semana atual: quantas séries cada músculo já levou contra a meta do bloco.",
+      "Força por exercício: o 1RM estimado de cada exercício do plano, com o gráfico dos últimos treinos e quanto subiu.",
+      "Aviso de platô: exercício sem recorde há 3 semanas ou mais (em 3+ treinos) aparece em destaque. O app só avisa; mudar fica para o próximo bloco.",
+    ],
+    en: {
+      title: "Trends: your strength on one board",
+      items: [
+        "Progress now opens on the new Trends tab, dark and to the point: one big number with how your estimated strength moved (last 4 weeks vs the 8 before), this month's records, this week's sets and how many exercises are stuck.",
+        "The muscle map shows the current week: how many sets each muscle got against the block target.",
+        "Strength by exercise: the estimated 1RM of every exercise in the plan, with a chart of the last workouts and how much it rose.",
+        "Plateau alert: an exercise with no record for 3+ weeks (over 3+ workouts) is highlighted. The app only flags it; changes are for the next block.",
+      ],
+    },
+  },
+  {
+    version: "1.29.0",
+    date: "2026-12-16",
+    title: "Treinador que ajusta o dia",
+    items: [
+      "No \"Antes de começar\", o treinador agora muda o treino de hoje com o que você responde e com as cargas da última vez: sugere a carga de cada exercício (sobe um salto quando você bateu o topo da faixa com o RIR pedido), corta uma série num dia ruim e troca o exercício que carrega a região que dói.",
+      "Cada ajuste aparece numa lista e você liga ou desliga com um toque. Só o que ficar ligado entra no treino. A carga escrita no plano só muda para baixo, num dia ruim.",
+      "No treino, o exercício ajustado mostra o que o treinador mudou, e os ajustes vão no relatório e no conector do Claude.",
+      "Ao finalizar, se ficou série sem marcar, o app mostra quais e pergunta: \"Fiz\" marca com os números da tela, \"Não fiz\" deixa de fora.",
+    ],
+    en: {
+      title: "A coach that adjusts the day",
+      items: [
+        "In \"Before you start\", the coach now changes today's workout from your answers and last time's loads: it suggests each exercise's load (one step up when you hit the top of the range at the target RIR), drops a set on a rough day and swaps the exercise that loads the area that hurts.",
+        "Each adjustment shows in a list and you turn it on or off with a tap. Only what stays on goes into the workout. A load written in the plan only goes down, on a rough day.",
+        "During the workout, an adjusted exercise shows what the coach changed, and the adjustments go in the report and the Claude connector.",
+        "When finishing, if some sets weren't checked, the app shows which ones and asks: \"Did it\" checks them with the numbers on screen, \"Skipped\" leaves them out.",
+      ],
+    },
+  },
+  {
+    version: "1.28.0",
+    date: "2026-12-04",
+    title: "Deslizar entre exercícios",
+    items: [
+      "No treino, deslize o exercício para o lado para ir ao próximo ou voltar ao anterior. O cartão sai de lado e o próximo entra com uma mola leve; a barrinha do topo mostra onde você está.",
+      "A lista \"A seguir\" mostra a miniatura de cada exercício.",
+      "A primeira série puxa as repetições da última vez quando a meta é uma faixa (ex.: 8–10).",
+      "Topo do treino cabe inteiro no celular (o Finalizar não corta mais), o descanso ficou sólido com o próximo exercício escrito inteiro, e a tabela só mostra a coluna RIR quando tem RIR.",
+      "Ao trocar de exercício, a tela volta para o começo dele em vez de parar no meio.",
+    ],
+    en: {
+      title: "Swipe between exercises",
+      items: [
+        "During a workout, swipe the exercise sideways to go to the next one or back. The card slides out and the next one springs in; the bar at the top shows where you are.",
+        "The \"Up next\" list shows a thumbnail of each exercise.",
+        "The first set pulls last time's reps when the goal is a range (e.g. 8–10).",
+        "The workout header fits on the phone (Finish is no longer cut off), the rest bar is solid with the next exercise written in full, and the table only shows the RIR column when there is RIR.",
+        "When the exercise changes, the screen goes back to its start instead of stopping halfway.",
+      ],
+    },
+  },
+  {
+    version: "1.27.1",
+    date: "2026-12-04",
+    title: "Miniaturas dos vídeos",
+    items: [
+      "Nas listas (Exercícios, escolher exercício, Início, Treinos, Progresso), os exercícios com vídeo mostram um quadro do vídeo com os músculos acesos no lugar do desenho parado.",
+      "Cada miniatura tem poucos KB e fica guardada para as listas funcionarem sem internet.",
+    ],
+    en: {
+      title: "Video thumbnails",
+      items: [
+        "In the lists (Exercises, exercise picker, Home, Workouts, Progress), exercises with a video show a still from the video with the muscles lit instead of the static drawing.",
+        "Each thumbnail is a few KB and is kept so the lists work offline.",
+      ],
+    },
+  },
+  {
+    version: "1.27.0",
+    date: "2026-12-03",
+    title: "Vídeos dos exercícios",
+    items: [
+      "Wide Grip Lat Pulldown, Seated Leg Press e Half Kneeling Hamstring Stretch agora mostram o vídeo do movimento, com o corpo e os músculos acesos, no lugar do desenho. Toque para pausar.",
+      "Cada vídeo só baixa quando você abre o exercício, e o app guarda para usar sem internet só os do seu plano atual.",
+      "Os outros exercícios continuam com o desenho até ganharem o vídeo deles.",
+    ],
+    en: {
+      title: "Exercise videos",
+      items: [
+        "Wide Grip Lat Pulldown, Seated Leg Press and Half Kneeling Hamstring Stretch now show a video of the movement, with the body and the working muscles lit, instead of the drawing. Tap to pause.",
+        "Each video only downloads when you open the exercise, and the app keeps offline only the ones in your current plan.",
+        "The other exercises keep the drawing until they get their own video.",
+      ],
+    },
+  },
+  {
+    version: "1.26.1",
+    date: "2026-12-03",
+    title: "Conferir desenhos novos no próprio app",
+    items: [
+      "Ajustes → Sobre o app → Conferir movimentos: abra o arquivo do lote que a outra IA gerou (ou cole o texto) e veja cada exercício animado, o desenho de hoje ao lado do novo, com a mesma conferência que o Claude faz ao importar.",
+      "Nada muda nos seus desenhos: é só para olhar antes de mandar o arquivo ao Claude.",
+    ],
+    en: {
+      title: "Check new drawings inside the app",
+      items: [
+        "Settings → About the app → Check movements: open the batch file the other AI made (or paste the text) and see each exercise animated, today's drawing next to the new one, with the same check Claude runs when importing.",
+        "Your drawings don't change: it's only for looking before you send the file to Claude.",
+      ],
+    },
+  },
+  {
+    version: "1.26.0",
+    date: "2026-12-03",
+    title: "Pergunta antes do treino e aquecimento em passos",
+    items: [
+      "Antes de começar, o Pulse pergunta como você chega: energia, sono e se tem alguma dor (de 0 a 10). A leitura do treinador diz o que fazer com as cargas hoje.",
+      "A resposta fica guardada no treino e vai junto para o Claude (no relatório e no conector).",
+      "O aquecimento virou uma lista de passos, \"Preparar o corpo\": toque para marcar cada um e em \"Aquecimento feito\" para seguir. A volta à calma também. A miniatura de cada item abre o desenho do movimento.",
+      "Só no visual Atmosfera; o Clássico continua igual.",
+    ],
+    en: {
+      title: "Check-in before training and step-by-step warm-up",
+      items: [
+        "Before you start, Pulse asks how you feel: energy, sleep and any pain (0 to 10). The coach's read tells you what to do with today's loads.",
+        "Your answer is saved with the workout and goes to Claude (in the report and in the connector).",
+        "The warm-up is now a list of steps, \"Get your body ready\": tap each one to check it off, then \"Warm-up done\" to move on. The cool-down too. Each item's thumbnail opens the movement drawing.",
+        "Atmosphere look only; Classic stays the same.",
+      ],
+    },
+  },
+  {
+    version: "1.25.0",
+    date: "2026-12-03",
+    title: "Funcional: peso corporal, saltos e corda naval",
+    items: [
+      "21 exercícios novos no Funcional (agora são 59), todos com desenho e Como fazer.",
+      "Peso corporal: Bodyweight Squat, Walking Lunges, Inchworm, Squat Thrust, Hollow Body Hold, Spider-Man Push Up, Plank Jacks, High Knees e Butt Kicks.",
+      "Saltos: Tuck Jump, Broad Jump, Split Jump, Lateral Bound, Pogo Jumps, Lateral Box Jump, Plyo Push Up e Depth Jump. O Como fazer de cada um avisa para cuidar do joelho e da lombar.",
+      "Corda naval: Battle Rope Slams, Battle Rope Side to Side, Battle Rope Jumping Jacks e Battle Rope Alternating Waves. O Battle Rope Waves passou a ser a onda dupla, com as duas cordas juntas.",
+    ],
+    en: {
+      title: "Functional: bodyweight, jumps and battle rope",
+      items: [
+        "21 new Functional exercises (59 in total), all with a drawing and How to.",
+        "Bodyweight: Bodyweight Squat, Walking Lunges, Inchworm, Squat Thrust, Hollow Body Hold, Spider-Man Push Up, Plank Jacks, High Knees and Butt Kicks.",
+        "Jumps: Tuck Jump, Broad Jump, Split Jump, Lateral Bound, Pogo Jumps, Lateral Box Jump, Plyo Push Up and Depth Jump. Each How to reminds you to take care of your knees and lower back.",
+        "Battle rope: Battle Rope Slams, Battle Rope Side to Side, Battle Rope Jumping Jacks and Battle Rope Alternating Waves. Battle Rope Waves is now the double wave, both ropes together.",
+      ],
+    },
+  },
+  {
+    version: "1.24.0",
+    date: "2026-12-03",
+    title: "Mudar o plano não mexe no passado",
+    items: [
+      "Quando o plano muda (pelo Claude, por arquivo ou editando aqui), a mudança vale da semana atual em diante. As semanas já treinadas continuam como eram no calendário e no dia de treino.",
+      "Em Treinos, ao abrir uma semana que já passou, o dia mostra os exercícios como estavam naquela semana.",
+    ],
+    en: {
+      title: "Changing the plan leaves the past alone",
+      items: [
+        "When the plan changes (from Claude, a file or editing here), the change applies from this week on. Weeks you already trained stay as they were in the calendar and on the workout day.",
+        "In Workouts, opening a past week shows that day's exercises as they were that week.",
+      ],
+    },
+  },
+  {
+    version: "1.23.1",
+    date: "2026-12-03",
+    title: "Descanso na tela de bloqueio",
+    items: [
+      "Na notificação do treino, o descanso agora mostra a hora em que acaba (ex.: \"Descanso até 21:42:30\"). Com a tela apagada o Chrome para de atualizar a contagem, mas a hora do fim continua certa.",
+    ],
+    en: {
+      title: "Rest on the lock screen",
+      items: ["The workout notification now shows when your rest ends (e.g. \"Rest until 9:42:30 PM\"). With the screen off Chrome stops updating the countdown, but the end time stays right."],
+    },
+  },
+  {
+    version: "1.23.0",
+    date: "2026-12-03",
+    title: "Desenhos revistos, um por um",
+    items: [
+      "Shoulder Joints Warmup with Dumbbells agora mostra o Cuban press: cotovelos sobem até o ombro, o antebraço gira para cima e os halteres sobem acima da cabeça.",
+      "Refeitos do jeito certo: Low Cable Crossover (de lado, as mãos sobem de baixo até o peito), Thread the Needle, World's Greatest Stretch, Dead Hang, 90/90 Hip Switch, Leg Abduction (Machine), Standing Leg Curls, Lying Glute Stretch (Figure Four), Frog Stretch, Deep Squat Hold, Standing Quad Stretch, Butterfly Stretch, Cross-Body Shoulder Stretch e Overhead Triceps Stretch.",
+      "As puxadas (Wide Grip Lat Pulldown e Wide Grip Pulldown with Parallel Grip) agora aparecem de costas, mostrando a dorsal trabalhando. No Single Arm Cable Row as pernas ficam quase esticadas.",
+      "Saíram da biblioteca: Running in place, Jumping Jacks e Arm Circles.",
+    ],
+    en: {
+      title: "Drawings reviewed one by one",
+      items: [
+        "Shoulder Joints Warmup with Dumbbells now shows the Cuban press: elbows rise to shoulder height, the forearms rotate up and the dumbbells go overhead.",
+        "Redone the right way: Low Cable Crossover (side view, hands rise from low to chest height), Thread the Needle, World's Greatest Stretch, Dead Hang, 90/90 Hip Switch, Leg Abduction (Machine), Standing Leg Curls, Lying Glute Stretch (Figure Four), Frog Stretch, Deep Squat Hold, Standing Quad Stretch, Butterfly Stretch, Cross-Body Shoulder Stretch and Overhead Triceps Stretch.",
+        "The pulldowns (Wide Grip Lat Pulldown and Wide Grip Pulldown with Parallel Grip) are now seen from behind, showing the lats working. In the Single Arm Cable Row the legs are almost straight.",
+        "Removed from the library: Running in place, Jumping Jacks and Arm Circles.",
+      ],
+    },
+  },
+  {
+    version: "1.22.0",
+    date: "2026-12-03",
+    title: "Desenho novo dos exercícios",
+    items: [
+      "O boneco dos exercícios ganhou corpo: coxa, panturrilha, braço e pé com volume, luz de cima e um contorno que separa as partes. A cabeça de lado mostra o rosto, para ver para onde a pessoa olha.",
+      "O músculo trabalhado aparece com o formato do músculo, e a posição final fica apagada ao fundo durante a animação, mostrando aonde o movimento vai.",
+      "Alongamentos desenhados do jeito que você faz: Knee to Wall Ankle Mobilization sem parede, e Half Kneeling Hamstring Stretch, Frog Stretch e os três de rolinho com desenho próprio.",
+      "Machine Rear Delt Seated Fly agora é visto de cima, com as alavancas da máquina. O 3D continua como opção.",
+    ],
+    en: {
+      title: "New exercise drawings",
+      items: [
+        "The exercise figure now has a real body shape: thighs, calves, arms and feet with volume, light from above and an outline that separates the parts. Seen from the side, the head shows the face, so you can tell where the person is looking.",
+        "The working muscle is drawn with its own shape, and the end position stays faded in the background during the animation, showing where the movement goes.",
+        "Stretches drawn the way you do them: Knee to Wall Ankle Mobilization without a wall, and Half Kneeling Hamstring Stretch, Frog Stretch and the three foam roller ones with their own drawings.",
+        "Machine Rear Delt Seated Fly is now seen from above, with the machine levers. 3D is still an option.",
+      ],
+    },
+  },
+  {
+    version: "1.21.0",
+    date: "2026-12-03",
+    title: "Novos alongamentos para os dias de perna",
+    items: [
+      "Cinco exercícios novos em Mobilidade: Half Kneeling Hamstring Stretch (posterior ajoelhado), Frog Stretch (sapo) e três com o rolinho de espuma: Foam Roller Glute Release (glúteo), Foam Roller Lower Back Release (lombar) e Foam Roller Thoracic Extension (alto das costas com a bola).",
+      "Cada um tem o texto de Como fazer.",
+    ],
+    en: {
+      title: "New stretches for leg days",
+      items: [
+        "Five new Mobility exercises: Half Kneeling Hamstring Stretch, Frog Stretch and three foam roller ones: Foam Roller Glute Release, Foam Roller Lower Back Release and Foam Roller Thoracic Extension (upper back, with a ball).",
+        "Each one has its How to text.",
+      ],
+    },
+  },
+  {
+    version: "1.20.0",
+    date: "2026-12-03",
+    title: "Claude mais simples e séries já preenchidas",
+    items: [
+      "Analisar com o Claude: no computador o botão agora copia o relatório (antes abria o menu de e-mail). É só colar numa conversa do Claude. No celular continua abrindo o app do Claude.",
+      "Com o conector ligado, o Claude guarda a análise sozinho no seu histórico. Não precisa mais colar a resposta (ficou um botão pequeno para quem não usa o conector).",
+      "No treino, ao concluir uma série, a próxima já vem com o peso, as repetições e o RIR da anterior. É só ajustar se mudou.",
+      "Sem internet no treino, o aviso virou um ícone pequeno no topo e não cobre mais o tempo.",
+    ],
+    en: {
+      title: "Simpler Claude and pre-filled sets",
+      items: [
+        "Analyze with Claude: on the computer the button now copies the report (it used to open the email menu). Just paste it into a Claude chat. On the phone it still opens the Claude app.",
+        "With the connector on, Claude saves the analysis to your history by itself. No more pasting the answer (a small button stays for when the connector is off).",
+        "In the workout, when you finish a set, the next one comes with the weight, reps and RIR of the previous one. Just adjust if it changed.",
+        "Offline during a workout, the notice is now a small icon at the top and no longer covers the timer.",
+      ],
+    },
+  },
+  {
+    version: "1.19.0",
+    date: "2026-12-03",
+    title: "Fim de treino igual ao protótipo",
+    items: [
+      "No visual Atmosfera, o fim do treino mostra as toneladas levantadas em número grande, o tempo, as séries e a comparação com o último treino igual.",
+      "Novo: o destaque do treino, com a linha do seu 1RM estimado naquele exercício ao longo dos treinos.",
+      "Novo: séries por músculo em barras e quanto cada recorde subiu.",
+      "No Clássico, o fim do treino continua como antes.",
+    ],
+    en: {
+      title: "Workout summary like the prototype",
+      items: [
+        "In the Atmosphere look, the end of the workout shows the tonnes lifted in a big number, the time, the sets and how it compares with the last matching workout.",
+        "New: the workout highlight, with the line of your estimated 1RM for that exercise over time.",
+        "New: sets per muscle as bars, and how much each record went up.",
+        "In Classic, the summary stays as before.",
+      ],
+    },
+  },
+  {
+    version: "1.18.0",
+    date: "2026-11-27",
+    title: "Corpo 3D em todo o treino",
+    items: [
+      "O corpo humano em 3D agora aparece em todos os exercícios do seu plano, não só nos três de teste.",
+      "Os movimentos foram conferidos um a um: o pé fica apoiado na plataforma do leg press, a barra do pulldown passa à frente do rosto e desce até o peito, e bancos, encostos e rolos encostam no corpo sem atravessar.",
+      "Mãos e pés no chão (Cat-Cow, prancha, Child's Pose) ficam apoiados de verdade, e as mãos fecham nos pegadores das máquinas.",
+      "Lever Seated Row Machine, Machine Bicep Curl, Single Arm Incline Lateral Raise e o ClimbMill ganharam máquina e movimento novos.",
+      "O corpo ficou com um contorno suave que o destaca do fundo escuro.",
+    ],
+    en: {
+      title: "3D body across your workout",
+      items: [
+        "The human 3D body now shows in every exercise of your plan, not just the three test ones.",
+        "Movements were checked one by one: the foot stays on the leg press platform, the pulldown bar passes in front of the face down to the chest, and benches, back pads and rollers touch the body without going through it.",
+        "Hands and feet on the floor (Cat-Cow, plank, Child's Pose) now rest on it, and hands close around the machine handles.",
+        "Lever Seated Row Machine, Machine Bicep Curl, Single Arm Incline Lateral Raise and the ClimbMill got a new machine and movement.",
+        "The body has a soft outline that sets it apart from the dark background.",
+      ],
+    },
+  },
+  {
+    version: "1.17.3",
+    date: "2026-11-27",
+    title: "Treino igual ao protótipo",
+    items: [
+      "Na Atmosfera, o treino ficou como no protótipo: fundo escuro com brilho leve no topo, topo numa linha com uma barrinha por exercício e o nome do exercício grande.",
+      "A série da vez aparece em números enormes, com − e + embaixo. A tabela embaixo ficou limpa, só com os números e a coluna Anterior; tocar numa linha leva aquela série para os números grandes.",
+      "À vista ficam só Trocar e Como fazer. Adicionar série, nota, pular e esconder a figura estão no ⋯.",
+      "O descanso ocupa a tela inteira, com o anel grande, −15 s, +15 s, Pular e o que vem depois. \"Ver o treino\" volta para a tela do treino com o descanso na barra de baixo.",
+      "\"A seguir\" virou uma lista simples com o nome e as séries.",
+    ],
+    en: {
+      title: "Workout like the prototype",
+      items: [
+        "In Atmosfera, the workout now matches the prototype: dark background with a soft glow at the top, a one-line header with a bar per exercise and a large exercise name.",
+        "The current set shows in huge numbers with − and + below. The table below is clean, numbers only plus a Previous column; tap a row to bring that set up.",
+        "Only Swap and How to are visible. Add set, note, skip and hide figure are in the ⋯ menu.",
+        "Rest takes the whole screen with a big ring, −15 s, +15 s, Skip and what comes next. \"See workout\" goes back with the rest in the bottom bar.",
+        "\"Up next\" is now a simple list with names and sets.",
+      ],
+    },
+  },
+  {
+    version: "1.17.2",
+    date: "2026-11-26",
+    title: "Treino numa tela só",
+    items: [
+      "Na Atmosfera, o treino virou uma tela só: em cima a animação com Desenho e 3D à vista, depois a série da vez em número grande com o botão Concluir série e, embaixo, a tabela com todas as séries e a carga de antes.",
+      "O alternador Lista | Série saiu da Atmosfera. No visual Clássico ele continua igual.",
+    ],
+    en: {
+      title: "Workout on one screen",
+      items: [
+        "In Atmosphere, the workout is now one screen: the animation on top with Drawing and 3D in view, then the current set in big numbers with the Complete set button and, below, the table with every set and the previous load.",
+        "The List | Set switch left Atmosphere. In the Classic look it stays the same.",
+      ],
+    },
+  },
+  {
+    version: "1.17.1",
+    date: "2026-11-26",
+    title: "Atmosfera mais marcada",
+    items: [
+      "A Atmosfera estava discreta demais, principalmente no PC. Agora a névoa na cor do treino é forte, o nome do treino fica grande, o corpo com os músculos do dia aparece maior e com brilho, e os números do dia (exercícios, minutos e semana) ficam grandes e finos.",
+      "No treino, o nome do exercício fica grande, os números do modo Série ficam maiores e o ✓ da próxima série brilha na cor do dia.",
+    ],
+    en: {
+      title: "A stronger Atmosphere",
+      items: [
+        "Atmosphere was too subtle, especially on PC. Now the haze in the workout color is strong, the workout name is big, the body with the day's muscles is bigger and glows, and the day's numbers (exercises, minutes and week) are big and thin.",
+        "In the workout, the exercise name is big, the Set mode numbers are larger and the next set's ✓ glows in the day color.",
+      ],
+    },
+  },
+  {
+    version: "1.17.0",
+    date: "2026-11-26",
+    title: "3D novo com corpo humano (prévia em 3 exercícios)",
+    items: [
+      "Seated Leg Press, Standing Dumbbell Lateral Raises e Wide Grip Lat Pulldown ganharam um corpo humano de verdade no 3D, com mãos que seguram o peso e os músculos do exercício acesos.",
+      "As máquinas ficaram com acabamento (cantos arredondados) e o Wide Grip Lat Pulldown ganhou a máquina completa. Se você aprovar, o resto do plano vem em seguida.",
+    ],
+    en: {
+      title: "New 3D with a human body (preview on 3 exercises)",
+      items: [
+        "Seated Leg Press, Standing Dumbbell Lateral Raises and Wide Grip Lat Pulldown now have a real human body in 3D, with hands that grip the weight and the exercise's muscles lit up.",
+        "Machines got a finish (rounded corners) and Wide Grip Lat Pulldown got the full machine. If you approve, the rest of the plan comes next.",
+      ],
+    },
+  },
+  {
+    version: "1.16.0",
+    date: "2026-11-26",
+    title: "Funcional: kettlebell, TRX e medicine ball",
+    items: [
+      "24 exercícios novos no Funcional: 10 de kettlebell (Turkish Get Up, Kettlebell Clean, Kettlebell Snatch, Kettlebell Windmill…), 8 de TRX (TRX Chest Press, TRX Pike, TRX Hamstring Curl…) e 6 de medicine ball (arremessos, Woodchop, Squat to Press…).",
+      "Todos com desenho, 3D e Como fazer. O Funcional passou de 14 para 38 exercícios.",
+    ],
+    en: {
+      title: "Functional: kettlebell, TRX and medicine ball",
+      items: [
+        "24 new Functional exercises: 10 kettlebell (Turkish Get Up, Kettlebell Clean, Kettlebell Snatch, Kettlebell Windmill…), 8 TRX (TRX Chest Press, TRX Pike, TRX Hamstring Curl…) and 6 medicine ball (throws, Woodchop, Squat to Press…).",
+        "All with drawing, 3D and How to. Functional went from 14 to 38 exercises.",
+      ],
+    },
+  },
+  {
+    version: "1.15.0",
+    date: "2026-11-26",
+    title: "Visual novo: Atmosfera",
+    items: [
+      "Início e treino ganharam o visual Atmosfera: uma névoa na cor do treino do dia ao fundo, cartões de vidro escuro, números finos e o botão principal claro.",
+      "A animação do exercício e o Lista | Série continuam iguais.",
+      "Prefere o de antes? Ajustes → Perfil → Visual → Clássico.",
+    ],
+    en: {
+      title: "New look: Atmosphere",
+      items: [
+        "Home and workout got the Atmosphere look: a haze in the color of the day's workout, dark glass cards, thin numbers and a light main button.",
+        "The exercise animation and List | Set stay the same.",
+        "Prefer the previous one? Settings → Profile → Look → Classic.",
+      ],
+    },
+  },
+  {
+    version: "1.14.1",
+    date: "2026-11-26",
+    title: "3D refeito nos exercícios do seu plano",
+    items: [
+      "12 exercícios do plano ganharam um 3D novo, feito à mão: Seated Leg Press, Toe Press on the Leg Press, Seated Calf Raises, Hammer Strength Horizontal Calf Extensions, Seated Leg Curls, Standing Leg Curls, Back Extension, Single Arm Cable Row, Single Leg Dumbbell Deadlift, Machine Rear Delt Seated Fly, Standing Shoulder External Rotation with Cable Row e World's Greatest Stretch.",
+      "As máquinas aparecem de verdade (plataforma do leg press, rolos, almofadas e pegadores andam junto com o corpo) e o movimento ficou certo.",
+    ],
+    en: {
+      title: "Redone 3D for the exercises in your plan",
+      items: [
+        "12 exercises from the plan got new hand-made 3D: Seated Leg Press, Toe Press on the Leg Press, Seated Calf Raises, Hammer Strength Horizontal Calf Extensions, Seated Leg Curls, Standing Leg Curls, Back Extension, Single Arm Cable Row, Single Leg Dumbbell Deadlift, Machine Rear Delt Seated Fly, Standing Shoulder External Rotation with Cable Row and World's Greatest Stretch.",
+        "Machines now show up properly (the leg press platform, rollers, pads and handles move with the body) and the movement is right.",
+      ],
+    },
+  },
+  {
+    version: "1.14.0",
+    date: "2026-11-26",
+    title: "Pilates nos aparelhos: Cadillac, Chair e Barrel",
+    items: [
+      "28 exercícios novos de Pilates em aparelho: 9 de Cadillac (Tower, Monkey, Breathing…), 10 de Chair (Pike, Swan, Washer Woman…) e 9 de Barrel, o aparelho novo no app (Ladder Barrel e Spine Corrector).",
+      "Todos com desenho próprio e o aparelho desenhado junto, o 3D e o Como fazer. Agora o Pilates tem 115 exercícios.",
+    ],
+    en: {
+      title: "Pilates on the apparatus: Cadillac, Chair and Barrel",
+      items: [
+        "28 new Pilates apparatus exercises: 9 on the Cadillac (Tower, Monkey, Breathing…), 10 on the Chair (Pike, Swan, Washer Woman…) and 9 on the Barrel, new in the app (Ladder Barrel and Spine Corrector).",
+        "All with their own drawing including the apparatus, the 3D view and How to. Pilates now has 115 exercises.",
+      ],
+    },
+  },
+  {
+    version: "1.13.0",
+    date: "2026-11-26",
+    title: "Muito mais Pilates: solo e Reformer",
+    items: [
+      "59 exercícios novos de Pilates: 35 de solo (o repertório clássico completo, como Corkscrew, Rollover, Boomerang e Side Bend, mais preparatórios como Pelvic Curl, Dead Bug e Clamshell) e 24 de Reformer (Short Box, Pulling Straps, Up Stretch, Side Splits, Jumpboard e outros).",
+      "Cada um tem desenho próprio com os músculos em destaque, o 3D e o Como fazer. Os que giram o tronco ou são feitos deitado de lado ganharam pose 3D feita à mão.",
+      "Ao adicionar exercício, o grupo Pilates (e qualquer grupo com vários aparelhos) mostra botões para filtrar por aparelho.",
+      "O Teaser agora aparece em V de verdade (tronco para trás, pernas para a frente).",
+    ],
+    en: {
+      title: "Much more Pilates: mat and Reformer",
+      items: [
+        "59 new Pilates exercises: 35 on the mat (the full classical repertoire, like Corkscrew, Rollover, Boomerang and Side Bend, plus prep work like Pelvic Curl, Dead Bug and Clamshell) and 24 on the Reformer (Short Box, Pulling Straps, Up Stretch, Side Splits, Jumpboard and more).",
+        "Each one has its own drawing with the muscles highlighted, the 3D view and How to. Those that twist the torso or are done lying on your side got a hand-made 3D pose.",
+        "When adding an exercise, the Pilates group (and any group with several pieces of equipment) shows buttons to filter by equipment.",
+        "The Teaser now shows a real V (torso back, legs forward).",
+      ],
+    },
+  },
+  {
     version: "1.12.0",
     date: "2026-11-07",
     title: "Ajustes organizados, calendário claro e medidas compactas",

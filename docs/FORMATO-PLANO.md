@@ -17,10 +17,10 @@ O app **não extrapola cargas**. Toda carga que muda de semana para semana (agac
     "id": "2026-nov-jan",                    // único; reimportar o mesmo id substitui o plano
     "name": "Nov–Jan 2026 · Upper/Lower",
     "startDate": "2026-10-26",               // AAAA-MM-DD. A semana 1 é a semana seg–dom que contém esta data
-    "weeks": 8,
-    "deloadWeeks": [8],                      // semanas de deload (opcional)
+    "weeks": 6,                              // ciclo de 4 a 6 semanas (Pulse 2; fora disso o app avisa)
+    "deloadWeeks": [6],                      // semanas de deload (a última do ciclo; sem nenhuma o app avisa)
     "weekLabels": { "1": "C1 · Tipo 1" },    // rótulo por semana (opcional)
-    "goal": "texto livre",                   // opcional
+    "goal": "Barbell Deadlift 150 kg × 3",   // objetivo do ciclo em uma frase (sem ele o app avisa); a revisão do fim compara com ele
     "notes": "texto livre"                   // opcional
   },
   "schedule": {                              // dia da semana → key do treino, ou null (descanso)
@@ -34,7 +34,7 @@ O app **não extrapola cargas**. Toda carga que muda de semana para semana (agac
       "name": "Push",
       "focus": "peito superior e ombro lateral", // opcional: o foco do dia (aparece em Treinos)
       "color": "#FF3B5C",                    // opcional; NUNCA verde (o app troca e avisa)
-      "warmup": ["Running in place 2 min"],  // opcional, texto livre (prefira exercícios com "block", abaixo)
+      "warmup": ["Cat-Cow 8"],  // opcional, texto livre (prefira exercícios com "block", abaixo)
       "cooldown": ["..."],                   // opcional, texto livre
       "cardio": "ClimbMill Z2 20–25 min",    // opcional, texto livre (prefira um exercício com "cardio")
       "exercises": [ /* ver abaixo — pode ficar vazio enquanto o dia é montado no app */ ]
@@ -54,6 +54,8 @@ O app **não extrapola cargas**. Toda carga que muda de semana para semana (agac
 }
 ```
 
+**Republicar o mesmo bloco** (mesmo `block.id`) muda só da semana atual em diante: o app guarda a versão anterior em `past` (campo gerado pelo app, não mande) e usa ela nas semanas que já passaram (calendário e dia de treino). Bloco novo = `block.id` novo.
+
 ### Exercício
 
 | Campo | Tipo | Padrão | Uso |
@@ -72,7 +74,7 @@ O app **não extrapola cargas**. Toda carga que muda de semana para semana (agac
 | `notes` | texto | — | Observação curta. |
 | `why` | texto | — | Por que este exercício e essa prescrição (séries/reps/RIR). Aparece no treino ("Por que este exercício") e no editor do dia. |
 | `block` | `"warmup"` \| `"main"` \| `"cooldown"` | `"main"` | Parte do dia: aquecimento, treino ou volta à calma. No treino aparecem com título. Use exercícios do grupo **Mobilidade** (ex.: `Cat-Cow`, `World's Greatest Stretch`, `Doorway Chest Stretch`). Ficam fora do volume por músculo e dos recordes. |
-| `cardio` | objeto | — | Exercício de cardio com métricas (grupo **Cardio**: `Treadmill`, `Treadmill Incline Walk`, `Stationary Bike`, `ClimbMill`, `StairMaster`). Vira **uma sessão** (não séries) e, no treino, campos para o que foi feito. Ver abaixo. |
+| `cardio` | objeto | — | Exercício de cardio com métricas (grupo **Cardio**: `Treadmill`, `Treadmill Walk`, `Treadmill Incline Walk`, `Stationary Bike`, `ClimbMill`, `StairMaster`, `Outdoor Run`, `Outdoor Walk`). Vira **uma sessão** (não séries) e, no treino, campos para o que foi feito. Ver abaixo. |
 | `superset` | texto (até 4) | — | Rótulo do superset (ex.: `"S1"`). Exercícios **em sequência** com o mesmo rótulo formam o grupo: no treino o app pula para o próximo do grupo sem descanso e só descansa (`restSec` do último) ao fim da rodada. Mínimo 2 exercícios. |
 | `byWeek` | objeto | — | Prescrição explícita por semana (chaves `"1"`, `"2"`…). |
 
@@ -114,14 +116,14 @@ Em **Histórico → Relatório** o app copia um resumo das sessões para colar n
 
 ```json
 { "format": "app-treino/log@1", "from": "2026-10-19", "to": "2026-10-25",
-  "sessions": [ { "date": "2026-10-19", "week": 13, "day": "A — Push", "durationMin": 74, "fatigue": 3,
+  "sessions": [ { "date": "2026-10-19", "week": 13, "day": "A — Push", "durationMin": 74, "checkin": "energia normal · sono 6 a 7 h · sem dor", "fatigue": 3,
                   "pains": [{"area": "Joelho esq.", "intensity": 3, "note": "..."}],
                   "exercises": [ { "name": "45° Incline Dumbbell Bench Press", "sets": ["30×6 @2RIR", "30×6"] } ] } ] }
 ```
 
-`estimatedMin` é a duração prevista pelo plano e `avgRestSec` o descanso médio real (intervalo entre séries marcadas). `measures` traz as medidas corporais registradas no período (peso, cintura…). `composition` traz, nas datas com medida, `{date, weight, bodyFat, method, leanKg, fatKg, ffmi}` — `method` = `medido` (bioimpedância/dobras), `marinha` (fita: pescoço + cintura [+ quadril] + altura) ou `rfm` (cintura + altura); estimativas têm erro de ±3–4 pontos, valem pela tendência.
+`checkin` é a resposta antes do treino (energia, sono e dor de 0 a 10; só quando a pessoa respondeu). `estimatedMin` é a duração prevista pelo plano e `avgRestSec` o descanso médio real (intervalo entre séries marcadas). `measures` traz as medidas corporais registradas no período (peso, cintura…). `composition` traz, nas datas com medida, `{date, weight, bodyFat, method, leanKg, fatKg, ffmi}` — `method` = `medido` (bioimpedância/dobras), `marinha` (fita: pescoço + cintura [+ quadril] + altura) ou `rfm` (cintura + altura); estimativas têm erro de ±3–4 pontos, valem pela tendência.
 
-`sets` traz só séries de trabalho concluídas: `kg×reps @RIR` (`PC` = peso corporal); em alongamento por tempo, `"30 s"`. Cardio vem como `"cardio": { "min": 25, "km": 2.4, "bpm": 124, … }`. `block` aparece em aquecimento/volta à calma. `planned` aparece quando o exercício foi trocado pelo substituto; `skipped` quando não foi feito.
+`sets` traz só séries de trabalho concluídas: `kg×reps @RIR` (`PC` = peso corporal); em alongamento por tempo, `"30 s"`. Cardio vem como `"cardio": { "min": 25, "km": 2.4, "bpm": 124, … }`. `block` aparece em aquecimento/volta à calma. `planned` aparece quando o exercício foi trocado pelo substituto; `skipped` quando não foi feito. `confirmedOnly` = séries concluídas sem digitar nada (os números vieram prontos da última vez: podem não ser exatos). Em `pains`, `exercise` diz em que exercício doeu; `painNextMorning` (`ok`/`same`/`worse`) diz se a dor voltou ao normal na manhã seguinte.
 
 ### Metas de volume (`volumeTargets`)
 

@@ -1,7 +1,7 @@
 {
   "name": "app-treino",
   "private": true,
-  "version": "1.12.0",
+  "version": "1.37.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.186.1",
+    "workbox-range-requests": "^7.4.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -43,5 +44,5 @@
     "wrangler": "^4.151.1"
   },
   "license": "SEE LICENSE IN LICENSE",
-  "description": "Pulse — offline-first strength training PWA with AI-built programs and hand-made 2D/3D exercise animations."
+  "description": "Pulse: offline-first strength training PWA with a coach that adjusts the day, AI-built programs and hand-made 2D/3D exercise animations."
 }

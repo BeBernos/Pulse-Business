@@ -222,6 +222,9 @@ export function poseLoop(poses: readonly Pose[], sec: number, period: number): P
   return lerpPose(poses[i], poses[(i + 1) % n], t - Math.floor(t));
 }
 
+/** Segundos de cada fase: sobe em 0,95 e desce em 1,9 (o dobro), para o desenho ensinar a descida controlada. */
+export const UP = 0.95, DOWN = 1.9, TOP = 0.35, BOTTOM = 0.45;
+
 /**
  * Ciclo de uma repetição: vai pelas poses-chave (fase concêntrica), segura, volta (excêntrica, mais lenta) e segura.
  * Retorna a pose interpolada no instante `sec`.
@@ -229,10 +232,10 @@ export function poseLoop(poses: readonly Pose[], sec: number, period: number): P
 export function poseAt(poses: readonly Pose[], sec: number, tempo = 1): Pose {
   const n = poses.length;
   if (n === 1) return poses[0];
-  const up = (0.95 * tempo) / (n - 1);
-  const down = (1.25 * tempo) / (n - 1);
-  const holdTop = 0.35 * tempo;
-  const holdBottom = 0.45 * tempo;
+  const up = (UP * tempo) / (n - 1);
+  const down = (DOWN * tempo) / (n - 1);
+  const holdTop = TOP * tempo;
+  const holdBottom = BOTTOM * tempo;
   const total = up * (n - 1) + holdTop + down * (n - 1) + holdBottom;
   let t = ((sec % total) + total) % total;
   // a suavização vale para a fase inteira (sem parar nas poses do meio): acelera, passa reto pelas intermediárias, freia no fim
@@ -251,5 +254,5 @@ export function poseAt(poses: readonly Pose[], sec: number, tempo = 1): Pose {
 }
 
 export function cycleSeconds(n: number, tempo = 1): number {
-  return n <= 1 ? 2 : 0.95 * tempo + 0.35 * tempo + 1.25 * tempo + 0.45 * tempo;
+  return n <= 1 ? 2 : (UP + TOP + DOWN + BOTTOM) * tempo;
 }

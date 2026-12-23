@@ -120,7 +120,7 @@ if (pcData.sessions !== 40 || pcData.sets !== migrated.sets) throw new Error("PC
 await clickText(pc.page, "Usar a digital neste aparelho");
 await pc.page.getByText("Digital cadastrada").waitFor();
 await clickText(pc.page, "Ir para o app");
-await pc.page.goto(`${BASE}/#/ajustes`);
+await pc.page.goto(`${BASE}/#/ajustes/conta`);
 await clickText(pc.page, "Sair deste aparelho");
 await clickText(pc.page, "Sair (dados ficam neste aparelho)");
 await pc.page.getByText("Bem-vindo ao").waitFor();
@@ -129,7 +129,7 @@ await pc.page.getByText("Pulse ativado").waitFor({ timeout: 20000 });
 log("PC: saiu e entrou com a digital");
 
 /* 6b. aparelho novo entra com o código gerado no celular (sem senha, sem Bluetooth) */
-await s25.page.goto(`${BASE}/#/ajustes`);
+await s25.page.goto(`${BASE}/#/ajustes/conta`);
 await s25.page.getByRole("button", { name: "Gerar código" }).click();
 const linkCode = (await s25.page.locator(".code-big").textContent()).replace(/\s/g, "");
 await snap(s25.page, "s25-codigo-aparelho");
@@ -146,7 +146,7 @@ if (tabData.sessions !== 40) throw new Error("Tablet não recebeu tudo");
 await tab.ctx.close();
 
 /* 7. convite da Marina (gerado no celular do Rafael) */
-await s25.page.goto(`${BASE}/#/ajustes`);
+await s25.page.goto(`${BASE}/#/ajustes/conta`);
 await clickText(s25.page, "Gerar convite");
 const code = (await s25.page.locator(".sheet .big").innerText()).trim();
 await snap(s25.page, "convite");
@@ -175,7 +175,7 @@ await s25.page.evaluate(async () => {
 await pc.page.goto(`${BASE}/#/inicio`);
 await pc.page.waitForFunction(async () => !!(await window.__treino.db.measures.get("e2e-peso")), null, { timeout: 30000, polling: 1000 });
 log("peso novo do celular chegou no PC");
-await pc.page.goto(`${BASE}/#/ajustes`);
+await pc.page.goto(`${BASE}/#/ajustes/conta`);
 await pc.page.getByText("Aparelhos conectados").waitFor();
 await snap(pc.page, "pc-ajustes-conta");
 

@@ -10,9 +10,9 @@ import { addDays, fmtShort, mondayOf, weekOf, weekRange } from "../lib/calendar"
 import { back, go, href } from "../router";
 
 import { tr } from "../i18n";
-/** Compartilha pelo menu do Android (app do Claude); sem menu (PC), copia. */
+/** Celular (toque): menu Compartilhar, que abre o app do Claude. PC: copia (o compartilhar do Windows só oferece e-mail etc.). */
 async function shareOrCopy(text: string, title: string): Promise<"shared" | "copied" | "cancelled" | "failed"> {
-  if (typeof navigator.share === "function") {
+  if (isTouch() && typeof navigator.share === "function") {
     try {
       await navigator.share({ title, text });
       return "shared";
@@ -24,9 +24,11 @@ async function shareOrCopy(text: string, title: string): Promise<"shared" | "cop
   return (await copyText(text)) ? "copied" : "failed";
 }
 
+const isTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
 /**
- * Fase 4 (opção A): "Analisar com o Claude". 1) manda o relatório pelo menu Compartilhar para o app do Claude;
- * 2) cola a resposta (bloco pulse/analysis@1), que fica guardada e sincroniza; 3) histórico das análises.
+ * Fase 4 (opção A): "Analisar com o Claude". 1) manda o relatório (Compartilhar no celular, copiar no PC);
+ * 2) o Claude guarda a análise pelo conector (gravar_analise) e ela aparece no histórico. Sem conector: "Colar a resposta" (folha).
  */
 export function ClaudeScreen({ id }: { id?: string }) {
   if (id && id !== "bloco") return <AnalysisDetail id={id} />;
@@ -43,6 +45,8 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [setup, setSetup] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const touch = isTouch();
   const options = [
     { label: tr("Esta semana"), from: mondayOf(today), to: today },
     { label: tr("Semana passada"), from: addDays(mondayOf(today), -7), to: addDays(mondayOf(today), -1) },
@@ -55,9 +59,10 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
   async function send() {
     const report = await exportLog(o.from, o.to);
     const plan = stored?.plan;
-    const msg = shareMessage(report, planContext(plan, plan ? weekOf(plan, today) : undefined), settings?.name);
+    // "Bloco inteiro" = revisão do fim do ciclo (comparar com o objetivo e gravar ligada ao bloco)
+    const msg = shareMessage(report, planContext(plan, plan ? weekOf(plan, today) : undefined), settings?.name, !!blockRange && o.from === blockRange.from);
     const r = await shareOrCopy(msg, tr("Pulse · treino {0}–{1}", fmtShort(o.from), fmtShort(o.to)));
-    if (r === "copied") toast(tr("Copiado! Cole no app do Claude."));
+    if (r === "copied") toast(tr("Copiado! Cole numa conversa do Claude."));
     else if (r === "failed") toast(tr("Não consegui compartilhar nem copiar."));
   }
 
@@ -84,6 +89,7 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
     const id = await saveAnalysis(r.ok ? (block as Omit<Analysis, "id" | "createdAt">) : freeTextAnalysis(text));
     setText("");
     setError(null);
+    setPasting(false);
     toast(tr("Análise guardada"));
     go("claude", id);
   }
@@ -93,7 +99,7 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
       <BackHeader eyebrow={tr("Progresso")} title={tr("Analisar com o Claude")} onBack={() => back("progresso")} />
 
       <div className="card stack" style={{ gap: 10 }}>
-        <div className="row" style={{ gap: 8 }}><span className="step-n">1</span><div className="bold">{tr("Mandar o relatório")}</div></div>
+        <div className="bold">{tr("Mandar o relatório")}</div>
         <div className="row wrap" style={{ gap: 6 }}>
           {options.map((x, i) => (
             <button key={x.label} className="chip" aria-pressed={i === period} onClick={() => setPeriod(i)}>{x.label}</button>
@@ -101,35 +107,23 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
         </div>
         <div className="small muted num">{fmtShort(o.from)} → {fmtShort(o.to)} {tr("· treinos, cargas, RIR, fadiga, dores, cardio, medidas e dias pulados, com o seu plano.")}</div>
         <AsyncButton className="btn primary block" busyLabel={tr("Preparando…")} onClick={() => send().catch(toastError)}>
-          <Icon name="link" size={18} /> {tr("Compartilhar com o Claude")}
+          <Icon name={touch ? "link" : "copy"} size={18} /> {touch ? tr("Compartilhar com o Claude") : tr("Copiar para o Claude")}
         </AsyncButton>
-        <div className="tiny dim">{tr("No celular abre o menu Compartilhar: escolha o app do Claude (de preferência dentro do Projeto \"Pulse\"). No PC, o texto é copiado.")}</div>
-      </div>
-
-      <div className="card stack" style={{ gap: 10, marginTop: 10 }}>
-        <div className="row" style={{ gap: 8 }}><span className="step-n">2</span><div className="bold">{tr("Colar a resposta")}</div></div>
-        <div className="small muted">{tr("No Claude, toque em copiar na resposta inteira e cole aqui. O app acha o bloco da análise sozinho.")}</div>
-        <textarea className="input" rows={5} value={text} onChange={(e) => { setText(e.target.value); setError(null); }} placeholder={tr("Cole aqui a resposta do Claude")} spellCheck={false} />
-        {error && (
-          <div className="alert small">
-            <Icon name="alert" size={16} />
-            <div>
-              {error}
-              <div style={{ marginTop: 6 }}><button className="btn sm" onClick={() => save(true)}>{tr("Guardar mesmo assim, como texto")}</button></div>
-            </div>
-          </div>
-        )}
-        <div className="row" style={{ gap: 8 }}>
-          <button className="btn grow" onClick={paste}><Icon name="copy" size={16} /> {tr("Colar")}</button>
-          <AsyncButton className="btn primary grow" disabled={!text.trim()} onClick={() => save()}>{tr("Guardar análise")}</AsyncButton>
+        <div className="tiny dim">
+          {touch ? tr("Abre o menu Compartilhar: escolha o app do Claude (de preferência dentro do Projeto \"Pulse\").") : tr("Copia o relatório: cole numa conversa do Claude (de preferência dentro do Projeto \"Pulse\").")}
+          {" "}{tr("Com o conector do Pulse ligado, o Claude guarda a análise sozinho e ela aparece no Histórico aqui embaixo.")}
         </div>
       </div>
 
-      <button className="btn block" style={{ marginTop: 10 }} onClick={() => setSetup(true)}><Icon name="info" size={16} /> {tr("Configurar o Projeto (uma vez)")}</button>
+      <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
+        <button className="btn" style={{ flex: "1 1 220px" }} onClick={() => setSetup(true)}><Icon name="info" size={16} /> {tr("Configurar o Projeto (uma vez)")}</button>
+        <a className="btn" style={{ flex: "1 1 220px" }} href={href("ajustes", "claude")}><Icon name="link" size={16} /> {tr("Conector do Claude")}</a>
+      </div>
+      <button className="btn ghost sm" style={{ display: "block", margin: "6px auto 0" }} onClick={() => setPasting(true)}>{tr("Sem o conector? Colar a resposta")}</button>
 
       <Section title={tr("Histórico{0}", list?.length ? ` (${list.length})` : "")} />
       {!list ? null : list.length === 0 ? (
-        <Empty icon="history" title={tr("Nenhuma análise ainda")}>{tr("Mande o relatório, cole a resposta e ela aparece aqui.")}</Empty>
+        <Empty icon="history" title={tr("Nenhuma análise ainda")}>{tr("Mande o relatório: o Claude guarda a análise e ela aparece aqui.")}</Empty>
       ) : (
         <div className="group gl-group">
           <GestureList gap={0} items={list} keyOf={(a) => a.id}
@@ -145,6 +139,27 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
           )} />
         </div>
       )}
+
+      <Sheet open={pasting} onClose={() => setPasting(false)}>
+        <div className="stack">
+          <div className="title-md">{tr("Colar a resposta")}</div>
+          <div className="small muted">{tr("Só para quando o conector não está ligado: no Claude, copie a resposta inteira e cole aqui. O app acha o bloco da análise sozinho.")}</div>
+          <textarea className="input" rows={5} value={text} onChange={(e) => { setText(e.target.value); setError(null); }} placeholder={tr("Cole aqui a resposta do Claude")} spellCheck={false} />
+          {error && (
+            <div className="alert small">
+              <Icon name="alert" size={16} />
+              <div>
+                {error}
+                <div style={{ marginTop: 6 }}><button className="btn sm" onClick={() => save(true)}>{tr("Guardar mesmo assim, como texto")}</button></div>
+              </div>
+            </div>
+          )}
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn grow" onClick={paste}><Icon name="copy" size={16} /> {tr("Colar")}</button>
+            <AsyncButton className="btn primary grow" disabled={!text.trim()} onClick={() => save()}>{tr("Guardar análise")}</AsyncButton>
+          </div>
+        </div>
+      </Sheet>
 
       <Sheet open={setup} onClose={() => setSetup(false)}>
         <div className="stack">

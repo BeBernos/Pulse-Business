@@ -14,7 +14,8 @@ their own data, and secrets never travel or rest in clear text.**
 | Lost phone / shared computer | **Passkeys** (WebAuthn via SimpleWebAuthn) and sign-in with a 6-letter, single-use, 10-minute code generated on a signed-in device — no password typed on the new device. |
 | One account reading another's data | Every row in D1 carries the owner's `user_id`; every query is scoped to the authenticated user; local databases are separate per person. A device holding another person's data refuses to sync into the wrong account. |
 | Accidental or malicious deletion | Deletions are tombstones; the server copies the previous value to a trash table for 3 days, restorable from the app. |
-| The AI connector link leaks | The MCP endpoint uses a per-person token stored only as a SHA-256 hash; generating a new one revokes the old; publishing a plan requires validation and the user's approval. |
+| The AI connector or Health shortcut link leaks | Each endpoint uses a per-person token stored only as a SHA-256 hash; generating a new one revokes the old. The shortcut can only write weight and sleep; publishing a plan is validated, and the connector tells the AI to get the user's approval first. |
+| Someone uses the push endpoints | Registering, testing and scheduling a notification require a session and the app's own origin; a device registered to one account can't be taken by another. |
 | Installation hijack | Creating the first (owner) account requires a setup code kept as a Worker secret; other accounts join by invitation. |
 
 ## Reporting
@@ -34,5 +35,7 @@ próprios dados, e segredos nunca viajam nem ficam guardados em claro.**
   por 10 minutos, gerado num aparelho já conectado.
 - **Uma conta lendo a outra:** toda linha do D1 tem o `user_id` do dono e toda consulta é limitada ao usuário autenticado.
 - **Apagar sem querer:** lápides + lixeira de 3 dias no servidor, com restauração pelo app.
-- **Conector da IA:** token por pessoa guardado só como hash; gerar outro desliga o anterior; publicar exige validação e aprovação.
+- **Conector da IA e atalho do Saúde:** token por pessoa guardado só como hash; gerar outro desliga o anterior. O atalho só grava
+  peso e sono; publicar um plano passa por validação, e o conector orienta a IA a pedir a aprovação da pessoa antes.
+- **Avisos:** cadastrar, testar e agendar exigem sessão e a própria origem do app; aparelho de uma conta não passa para outra.
 - **Instalação:** a primeira conta exige um código de instalação guardado como segredo do Worker; as outras entram por convite.

@@ -1,13 +1,15 @@
 import Dexie, { type DBCore, type EntityTable, type Middleware } from "dexie";
 import type { Analysis } from "./lib/analysis";
 import { LIBRARY } from "./lib/library";
-import { isoDay, parseDay } from "./lib/calendar";
+import { isoDay, keepPast, parseDay } from "./lib/calendar";
 import { compositionSeries, type Sex } from "./lib/body";
-import { loadHistory, type LoadHistory } from "./lib/analytics";
+import { fmtReps, loadHistory, strengthSets, type LoadHistory } from "./lib/analytics";
 import type { CardioMachine, CardioValues } from "./lib/cardio";
 import { isGreenish } from "./lib/color";
 import { guessMachine } from "./lib/cardio";
 import { planSchema, type CardioTarget, type DayBlock, type Plan, type PlanDay, type PlanExercise, type Restriction } from "./lib/plan";
+import { checkinText, type CheckIn } from "./lib/insights";
+import { changeText, goalText, type CoachChange } from "./lib/coach";
 import { avgRestSec } from "./lib/metrics";
 import type { MuscleMap } from "./lib/muscles";
 import { estimateMinutes, prescribe, timedSeconds } from "./lib/prescription";
@@ -46,6 +48,8 @@ export interface Pain {
   area: string;
   intensity: number; // 0–10
   note?: string;
+  /** Exercício em que doeu ("Doeu aqui", no treino). */
+  exercise?: string;
 }
 
 export interface SessionExercise {
@@ -96,6 +100,10 @@ export interface Session {
   fatigue?: number; // 1–5
   notes?: string;
   pains?: Pain[];
+  /** Manhã seguinte: a dor voltou ao normal? */
+  painAfter?: "ok" | "same" | "worse";
+  /** Como chegou ao treino (pergunta antes de começar, na Atmosfera). */
+  checkin?: CheckIn;
 }
 
 export interface SetEntry {
@@ -112,6 +120,8 @@ export interface SetEntry {
   rir: number | null;
   done: boolean;
   completedAt?: number;
+  /** true: concluída sem mexer nos números (vieram prontos); false: ainda por fazer, mas a pessoa já mexeu. */
+  auto?: boolean;
   /** Anotação da série (ex.: "pegada fechada", "fisgou no joelho"). */
   note?: string;
   /** Série de mobilidade ou sessão de cardio: fica fora de volume, recordes e contagem de séries. */
@@ -411,6 +421,12 @@ export interface AppSettings {
   remindWeigh: boolean;
   weighDays: number[];
   weighTime: string;
+  /** Sono da última noite vindo do atalho do iPhone (worker/atalho.js). */
+  lastSleep: { date: string; h: number } | null;
+  /** Semana leve aceita no Início: vale até este dia. */
+  lightUntil: string | null;
+  /** Platôs com mudança aplicada pelo app: exercício → dia. */
+  plateauDone: Record<string, string>;
   deviceId: string | null;
   lastBackupAt: number | null;
 }
@@ -440,6 +456,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   remindWeigh: false,
   weighDays: [1, 4],
   weighTime: "07:00",
+  lastSleep: null,
+  lightUntil: null,
+  plateauDone: {},
   deviceId: null,
   lastBackupAt: null,
 };
@@ -458,6 +477,9 @@ export async function setSetting<K extends keyof AppSettings>(key: K, value: App
 
 /* ---------------- seed ---------------- */
 
+/** Exercícios que saíram da biblioteca do app. */
+const RETIRED = ["Running in place", "Jumping Jacks", "Arm Circles"];
+
 export async function ensureSeeded(): Promise<void> {
   // a biblioteca vem com o app (não sincroniza): só sobe o exercício que a pessoa criar ou editar
   await remoteWrite(db, ["exercises"], async () => {
@@ -466,6 +488,8 @@ export async function ensureSeeded(): Promise<void> {
     // exercício novo na biblioteca do app (ou banco recém-criado): entra sem marcar "falta enviar"
     const missing = lib.filter((e) => !have.has(e.name));
     if (missing.length) await db.exercises.bulkAdd(missing.map((e) => ({ ...e, _d: 0 }) as Exercise));
+    // tirados da biblioteca (pedido do Rafael, 03/12): somem do aparelho se ninguém editou; o histórico guarda o nome
+    await db.exercises.where("name").anyOf(RETIRED).filter((e) => !e.custom && (e as Exercise & { _d?: number })._d !== 1).delete();
     // instalações antigas: completa o mapa de músculos sem mexer no resto
     const seed = new Map(lib.map((e) => [e.name, e.muscles]));
     await db.exercises
@@ -480,6 +504,8 @@ export async function ensureSeeded(): Promise<void> {
 
 export async function importPlan(plan: Plan, activate = true): Promise<void> {
   await db.transaction("rw", db.plans, db.settings, db.exercises, async () => {
+    // semanas já passadas não mudam: ficam com a versão de antes
+    plan = keepPast((await db.plans.get(plan.block.id))?.plan, plan, isoDay());
     await db.plans.put({ id: plan.block.id, plan, importedAt: Date.now() });
     if (activate) await db.settings.put({ key: "activePlanId", value: plan.block.id });
     const known = new Set(await db.exercises.toCollection().primaryKeys());
@@ -515,8 +541,11 @@ export async function startSession(
   week: number,
   date: string,
   restrictions: Restriction[],
+  checkin?: CheckIn,
 ): Promise<string> {
   const { plan } = stored;
+  // ajustes do treinador que a pessoa deixou ligados (`lib/coach.ts`)
+  const change = (type: CoachChange["type"], i: number) => checkin?.changes?.find((c) => c.type === type && c.exOrder === i);
   const restrictedOf = (name: string) => {
     const r = restrictions.find((x) => x.exercise === name);
     if (!r) return undefined;
@@ -532,8 +561,9 @@ export async function startSession(
       const p = prescribe(plan, ex, week);
       const restricted = restrictedOf(ex.name);
       const kind = kindOf(ex, i);
+      const swap = change("swap", i);
       return {
-        name: ex.name,
+        name: swap?.type === "swap" ? swap.to : ex.name,
         plannedName: ex.name,
         sub: ex.sub,
         restSec: p.restSec,
@@ -546,7 +576,7 @@ export async function startSession(
         why: ex.why,
         prescriptionNote: p.note,
         restricted,
-        skipped: !!restricted,
+        skipped: !!restricted || !!change("skip", i),
         superset: ex.superset,
         block: ex.block,
         kind: kind === "strength" ? undefined : kind,
@@ -566,31 +596,42 @@ export async function startSession(
       startedAt: startTimeFor(date),
       status: "active",
       deload: plan.block.deloadWeeks.includes(week),
-      estimatedMin: estimateMinutes(plan, day, week, (n) => !!restrictedOf(n)),
+      estimatedMin: estimateMinutes(plan, day, week, (n) => exercises.some((e) => e.plannedName === n && e.skipped), (i) => { const c = change("cut", i); return c?.type === "cut" ? c.to : Infinity; }),
       exercises,
+      ...(checkin && { checkin }),
     });
 
     const rows: SetEntry[] = [];
     planned.forEach((ex, exOrder) => {
       const k = exercises[exOrder].kind;
       const mode = k === "mobility" || k === "cardio" ? k : undefined;
-      prescribe(plan, ex, week).sets.forEach((s, setIndex) =>
+      const cut = change("cut", exOrder);
+      const load = change("kg", exOrder);
+      const goal = change("rep", exOrder);
+      let work = 0;
+      prescribe(plan, ex, week).sets.forEach((s0, setIndex) => {
+        if (s0.kind === "work" && ++work > (cut?.type === "cut" ? cut.to : Infinity)) return;
+        let s = s0;
+        // carga do plano só desce (rampa junto); sem carga no plano, vale a proposta
+        if (load?.type === "kg") s = { ...s0, kg: s0.kg != null ? Math.min(s0.kg, load.kg) : s0.kind === "work" ? load.kg : null };
+        if (goal?.type === "rep" && s0.kind === "work") s = { ...s0, reps: goal.reps[work - 1] ?? goal.reps.at(-1)! };
         rows.push({
           id: newId(),
           sessionId: id,
           exOrder,
-          exercise: ex.name,
+          exercise: exercises[exOrder].name,
           setIndex,
           kind: s.kind,
           targetKg: s.kg,
           targetReps: s.reps,
           kg: s.kg,
-          reps: typeof s.reps === "number" ? s.reps : null,
+          // a meta de "uma rep a mais" aparece, mas não entra como feita antes da hora
+          reps: typeof s.reps === "number" && !goal ? s.reps : null,
           rir: null,
           done: false,
           mode,
-        }),
-      );
+        });
+      });
     });
     await db.sets.bulkAdd(rows);
     return id;
@@ -599,7 +640,8 @@ export async function startSession(
 
 /** Troca o exercício de uma posição da sessão (ex.: pelo substituto) e renomeia as séries. */
 export async function swapExercise(session: Session, exOrder: number, newName: string): Promise<void> {
-  const exercises = session.exercises.map((e, i) => (i === exOrder ? { ...e, name: newName } : e));
+  const machine = (await db.exercises.get(newName))?.machine;
+  const exercises = session.exercises.map((e, i) => (i === exOrder ? { ...e, name: newName, ...(e.kind === "cardio" && { machine: machine ?? guessMachine(newName) }) } : e));
   await db.transaction("rw", db.sessions, db.sets, async () => {
     await db.sessions.update(session.id, { exercises });
     await db.sets.where({ sessionId: session.id }).filter((s) => s.exOrder === exOrder).modify({ exercise: newName });
@@ -676,8 +718,7 @@ export async function lastPerformance(exercise: string, beforeSessionId?: string
 /** Cargas de todos os exercícios já feitos (último treino + melhor marca), para o Claude e a aba Cargas. */
 export async function currentLoads(): Promise<LoadHistory[]> {
   const sessions = await db.sessions.where("status").equals("done").toArray();
-  const sets = await db.sets.filter((s) => s.done && s.kind === "work" && !s.mode).toArray();
-  return loadHistory(sessions, sets);
+  return loadHistory(sessions, strengthSets(await db.sets.toArray(), sessions));
 }
 
 /* ---------------- backup ---------------- */
@@ -836,8 +877,12 @@ export async function exportLog(from: string, to: string = isoDay()): Promise<st
       durationMin: s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) : undefined,
       estimatedMin: s.estimatedMin,
       avgRestSec: avgRestSec(sets.filter((x) => !x.mode)) ?? undefined,
+      checkin: s.checkin ? checkinText(s.checkin) : undefined,
+      coach: s.checkin?.changes?.length ? s.checkin.changes.map(changeText) : undefined,
+      goals: s.checkin?.goals?.map(goalText),
       fatigue: s.fatigue,
       pains: s.pains?.length ? s.pains : undefined,
+      painNextMorning: s.painAfter,
       notes: s.notes || undefined,
       exercises: s.exercises.map((e, i) => {
         const done = sets.filter((x) => x.exOrder === i && x.done).sort((a, b) => a.setIndex - b.setIndex);
@@ -851,9 +896,10 @@ export async function exportLog(from: string, to: string = isoDay()): Promise<st
         const timed = e.kind === "mobility" && done.some((x) => timedSeconds(x.targetReps) != null);
         return {
           ...base,
+          confirmedOnly: done.filter((x) => x.auto).length || undefined,
           sets: done
             .filter((x) => x.kind === "work")
-            .map((x) => (timed ? `${x.reps ?? "?"} s` : `${x.kg ?? "PC"}×${x.reps ?? "?"}${x.rir != null ? ` @${x.rir}RIR` : ""}`)),
+            .map((x) => (timed ? `${x.reps ?? "?"} s` : `${x.kg ?? "PC"}×${fmtReps(x)}${x.rir != null ? ` @${x.rir}RIR` : ""}`)),
         };
       }),
     });

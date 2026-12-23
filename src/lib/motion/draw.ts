@@ -3,7 +3,7 @@ import { add, angleOf, ccw, cw, dir, mirrorLimb, mix, mul, poseAt, poseLoop, sol
 
 /** Pontos do corpo onde o equipamento se prende. */
 export type Attach =
-  | "handN" | "handF" | "hands" | "footN" | "footF" | "feet" | "ankleN" | "kneeN" | "knees"
+  | "handN" | "handF" | "hands" | "footN" | "footF" | "feet" | "ankleN" | "kneeN" | "kneeF" | "knees"
   | "traps" | "chest" | "hip" | "back" | "shinFront" | "shinBack" | "thighTop" | "elbowN" | "elbows";
 
 export type Prop =
@@ -42,15 +42,20 @@ export interface Motion {
   hold?: boolean;
   /** vista de frente: pernas na frente do tronco (sentado com joelhos para cima) */
   legsFront?: boolean;
+  /** visto de cima (costas para a câmera): a cabeça fica por cima dos ombros */
+  top?: boolean;
+  /** vista de costas com o tronco vindo para a câmera (sapo): braços escondidos atrás do tronco */
+  armsBehind?: boolean;
   /** ciclo contínuo (caminhar, pedalar, escada): duração de uma volta completa, em segundos */
   loop?: number;
 }
 
-export type Color = "torso" | "near" | "far" | "head" | "m1" | "m2" | "bench" | "metal" | "dark" | "pad" | "plate" | "plateFill" | "cable" | "trail";
+export type Color = "torso" | "near" | "far" | "head" | "hair" | "m1" | "m2" | "bench" | "metal" | "dark" | "pad" | "plate" | "plateFill" | "cable" | "trail";
 export type Prim =
   | { t: "line"; a: V; b: V; w: number; c: Color }
-  | { t: "circle"; c: V; r: number; fill?: Color; stroke?: Color; sw?: number }
-  | { t: "poly"; pts: V[]; fill: Color }
+  | { t: "circle"; c: V; r: number; fill?: Color; stroke?: Color; sw?: number; edge?: boolean }
+  /** `edge`: contorno escuro por fora (separa as partes do corpo que se cruzam) */
+  | { t: "poly"; pts: V[]; fill: Color; edge?: boolean }
   /** caminho tracejado (rastro do movimento) */
   | { t: "path"; pts: V[]; w: number; c: Color };
 
@@ -95,6 +100,7 @@ export function attachPoint(s: Skeleton, at: Attach): V {
     case "feet": return mix(sole(s.legN), sole(s.legF), 0.5);
     case "ankleN": return s.legN.end;
     case "kneeN": return s.legN.mid;
+    case "kneeF": return s.legF.mid;
     case "knees": return mix(s.legN.mid, s.legF.mid, 0.5);
     case "elbowN": return s.armN.mid;
     case "elbows": return mix(s.armN.mid, s.armF.mid, 0.5);
@@ -213,6 +219,20 @@ function muscleLine(s: Skeleton, [seg, t0, t1, off, w, off2 = off]: MSpec): Prim
   return { t: "line", a: p0, b: p1, w, c: "m1" };
 }
 
+/** Músculo como ventre (fuso: pontas finas, meio cheio), em vez de traço reto. */
+function belly(a: V, b: V, w: number, c: Color): Prim {
+  const u = unit(sub(b, a));
+  const A = add(a, mul(u, -w * 0.45));
+  const B = add(b, mul(u, w * 0.45));
+  const n = ccw(u);
+  const N = 10;
+  const side = (sg: number) => Array.from({ length: N + 1 }, (_, i) => {
+    const t = sg > 0 ? i / N : 1 - i / N;
+    return add(mix(A, B, t), mul(n, sg * (w / 2) * Math.pow(Math.sin(Math.PI * t), 0.6)));
+  });
+  return { t: "poly", pts: [...side(1), ...side(-1)], fill: c };
+}
+
 const SEGS = {
   torso: ["torso", "pelvis"],
   armN: ["upperN", "foreN"],
@@ -231,7 +251,7 @@ function muscles(s: Skeleton, map: MuscleMap | undefined, ...groups: (keyof type
       for (const spec of table[id] ?? []) {
         if (!segs.has(spec[0])) continue;
         const pr = muscleLine(s, spec);
-        if (pr.t === "line") out.push({ ...pr, c });
+        if (pr.t === "line") out.push(belly(pr.a, pr.b, pr.w, c));
       }
     }
   };
@@ -241,6 +261,12 @@ function muscles(s: Skeleton, map: MuscleMap | undefined, ...groups: (keyof type
 }
 
 // ---------- corpo ----------
+
+/** Arredonda um contorno fechado (cada passo corta os cantos). */
+const chaikin = (pts: V[]): V[] => pts.flatMap((a, i) => {
+  const b = pts[(i + 1) % pts.length];
+  return [mix(a, b, 0.25), mix(a, b, 0.75)];
+});
 
 function torsoPoly(s: Skeleton): V[] {
   const L = 50 * s.tfs;
@@ -257,19 +283,44 @@ function torsoPoly(s: Skeleton): V[] {
   return [...prof.map(([t, o]) => at(t, o, lat)), ...[...prof].reverse().map(([t, o]) => at(t, -o, lat))];
 }
 
-function limbPrims(l: LimbJoints, kind: "arm" | "leg", c: Color): Prim[] {
-  if (kind === "arm") {
-    return [
-      { t: "line", a: l.root, b: l.mid, w: 10.5, c },
-      { t: "line", a: l.mid, b: l.end, w: 8.5, c },
-      { t: "line", a: l.end, b: mix(l.end, l.tip, 1.2), w: 7, c },
-    ];
-  }
+/**
+ * Contorno de um osso com espessura variável: `prof` = [posição 0–1, raio do lado anti-horário, raio do outro lado].
+ * Pontas arredondadas. Usado para braço, perna, pé, pescoço (silhueta em vez de traço).
+ */
+export function capsule(a: V, b: V, prof: readonly (readonly [number, number, number])[]): V[] {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.01;
+  const u = unit(sub(b, a));
+  const n = ccw(u);
+  const at = (t: number, off: number) => add(add(a, mul(u, t * L)), mul(n, off));
+  const arc = (c: V, r: number, from: number, to: number) =>
+    Array.from({ length: 7 }, (_, i) => add(c, mul(dir(from + ((to - from) * i) / 6), r)));
+  const base = angleOf(u);
+  const [, l0, r0] = prof[0];
+  const [, l1, r1] = prof[prof.length - 1];
   return [
-    { t: "line", a: l.root, b: l.mid, w: 16, c },
-    { t: "line", a: l.mid, b: l.end, w: 11.5, c },
-    { t: "line", a: l.heel ?? l.end, b: l.tip, w: 6.5, c },
+    ...prof.map(([t, l]) => at(t, l)),
+    ...arc(at(1, (l1 - r1) / 2), (l1 + r1) / 2, base + 90, base - 90),
+    ...[...prof].reverse().map(([t, , r]) => at(t, -r)),
+    ...arc(at(0, (l0 - r0) / 2), (l0 + r0) / 2, base - 90, base - 270),
   ];
+}
+
+type Prof = readonly (readonly [number, number, number])[];
+// perfis (raio em cm): de lado, o lado anti-horário da canela é a frente e o outro é a panturrilha
+const UPPER: Prof = [[0, 5.6, 5.6], [0.4, 5.5, 5.3], [1, 4.1, 4.1]];
+const FORE: Prof = [[0, 4.3, 4.3], [0.25, 4.6, 4.5], [1, 2.9, 2.9]];
+const HAND: Prof = [[0, 2.9, 2.9], [1, 2.7, 2.7]];
+const THIGH: Prof = [[0, 8.4, 8.4], [0.35, 8.2, 7.6], [1, 5.6, 5.6]];
+const SHIN: Prof = [[0, 5.4, 5.4], [0.3, 5.0, 6.6], [0.75, 3.8, 3.8], [1, 3.3, 3.3]];
+const SHIN_FRONT: Prof = [[0, 5.4, 5.4], [0.3, 5.8, 5.8], [1, 3.4, 3.4]];
+const FOOT: Prof = [[0, 3.4, 3.2], [0.35, 4.3, 3.2], [1, 2.3, 2.1]];
+
+function limbPrims(l: LimbJoints, kind: "arm" | "leg", c: Color, side = true): Prim[] {
+  const part = (a: V, b: V, p: Prof): Prim => ({ t: "poly", pts: capsule(a, b, p), fill: c, edge: true });
+  if (kind === "arm") return [part(l.root, l.mid, UPPER), part(l.mid, l.end, FORE), part(l.end, mix(l.end, l.tip, 1.25), HAND)];
+  const heel = l.heel ?? l.end;
+  const foot = side ? part(heel, l.tip, FOOT) : part(l.end, add(heel, [0, 1.5]), [[0, 3.6, 3.6], [1, 4, 4]]);
+  return [foot, part(l.mid, l.end, side ? SHIN : SHIN_FRONT), part(l.root, l.mid, THIGH)];
 }
 
 // ---------- equipamento ----------
@@ -357,17 +408,18 @@ function shapePrims(sh: Shape): Prim {
 }
 
 /** Lista ordenada de formas para desenhar a pose (de trás para a frente). */
-export function render(m: Motion, pose: Pose, map?: MuscleMap): Prim[] {
+export function render(m: Motion, pose: Pose, map?: MuscleMap, bodyOnly = false): Prim[] {
   const s = solve(pose, m.view);
-  const props = (m.props ?? []).map((p) => propPrims(s, p));
+  const props = bodyOnly ? [] : (m.props ?? []).map((p) => propPrims(s, p));
   const layer = (l: "back" | "mid" | "front") => props.filter((p) => p.layer === l).flatMap((p) => p.prims);
-  const out: Prim[] = (m.scene ?? []).map(shapePrims);
+  const out: Prim[] = bodyOnly ? [] : (m.scene ?? []).map(shapePrims);
   const neckBase = s.arch ? torsoPt(s, 0.92, 0) : add(s.pelvis, mul(s.d, 46 * s.tfs));
   const head: Prim[] = [
-    { t: "line", a: neckBase, b: mix(neckBase, s.head, 0.7), w: 8, c: "torso" },
-    { t: "circle", c: s.head, r: 11, fill: "head" },
+    { t: "poly", pts: capsule(neckBase, mix(neckBase, s.head, 0.75), [[0, 4.2, 4.2], [1, 3.6, 3.6]]), fill: "torso", edge: true },
+    ...headShape(s),
   ];
-  const torso: Prim[] = [{ t: "poly", pts: torsoPoly(s), fill: "torso" }, ...muscles(s, map, "torso")];
+  // visto de cima, os músculos do tronco (glúteo, peito) ficariam no lugar errado: só os dos membros
+  const torso: Prim[] = [{ t: "poly", pts: chaikin(chaikin(torsoPoly(s))), fill: "torso", edge: true }, ...(m.top ? [] : muscles(s, map, "torso"))];
   out.push(...layer("back"));
   if (m.view === "side") {
     out.push(...limbPrims(s.legF, "leg", "far"), ...limbPrims(s.armF, "arm", "far"));
@@ -378,18 +430,49 @@ export function render(m: Motion, pose: Pose, map?: MuscleMap): Prim[] {
     out.push(...layer("front"));
     return out;
   }
-  const headBehind = s.tfs < 0.75 && m.view === "back";
+  const headBehind = s.tfs < 0.75 && m.view === "back" && !m.top;
   if (headBehind) out.push(...head);
-  const legs = [...limbPrims(s.legN, "leg", "near"), ...limbPrims(s.legF, "leg", "near"), ...muscles(s, map, "legN", "legF")];
+  const legs = [...limbPrims(s.legN, "leg", "near", false), ...limbPrims(s.legF, "leg", "near", false), ...muscles(s, map, "legN", "legF")];
+  const arms = [...limbPrims(s.armN, "arm", "near"), ...limbPrims(s.armF, "arm", "near"), ...muscles(s, map, "armN", "armF")];
+  if (m.armsBehind) out.push(...arms);
   if (!m.legsFront) out.push(...legs);
   out.push(...torso);
   if (m.legsFront) out.push(...legs);
   if (!headBehind) out.push(...head);
   out.push(...layer("mid"));
-  out.push(...limbPrims(s.armN, "arm", "near"), ...limbPrims(s.armF, "arm", "near"));
-  out.push(...muscles(s, map, "armN", "armF"));
+  if (!m.armsBehind) out.push(...arms);
   out.push(...layer("front"));
   return m.view === "back" ? out.map((p) => mirrorPrim(p, s.pelvis[0])) : out;
+}
+
+// perfil da cabeça de lado (x = para onde o rosto olha, y = para cima), em cm a partir do centro: nuca, alto, testa, nariz, queixo
+const PROFILE: V[] = [
+  [5.2, -9.2], [7.2, -6.4], [8.2, -3.6], [9.9, -1.2], [8.6, 0.6], [8.9, 3.6], [7.2, 7.8], [3.4, 10.4], [-1.6, 10.9],
+  [-6.2, 9.2], [-9.4, 5.6], [-10.4, 1], [-9.6, -3.6], [-7.2, -6.4], [-3.4, -7.4], [0.6, -8.8], [3, -9.8],
+];
+
+/**
+ * Cabeça: de lado, perfil com testa, nariz e queixo (mostra para onde a pessoa olha) e a orelha;
+ * de frente/costas, oval com o queixo mais estreito.
+ */
+function headShape(s: Skeleton): Prim[] {
+  const up = unit(sub(s.head, s.neck));
+  const face = cw(up);
+  const to = (x: number, y: number): V => add(add(s.head, mul(face, x - 1)), mul(up, y));
+  if (s.view === "side") {
+    return [
+      { t: "poly", pts: chaikin(PROFILE.map(([x, y]) => to(x, y))), fill: "head", edge: true },
+      { t: "poly", pts: chaikin(Array.from({ length: 8 }, (_, i) => to(-1.6 + 1.8 * Math.cos((i / 8) * 2 * Math.PI), -0.4 + 2.6 * Math.sin((i / 8) * 2 * Math.PI)))), fill: "hair" },
+    ];
+  }
+  const lat = ccw(up);
+  const pts = Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * 2 * Math.PI;
+    const y = Math.sin(a) * (Math.sin(a) < 0 ? 11 : 10.4);
+    const x = Math.cos(a) * 8.8 * (Math.sin(a) < 0 ? 1 - 0.22 * -Math.sin(a) : 1);
+    return add(add(s.head, mul(lat, x)), mul(up, y - 0.6));
+  });
+  return [{ t: "poly", pts, fill: "head", edge: true }];
 }
 
 function mirrorPrim(p: Prim, cx: number): Prim {
@@ -397,6 +480,12 @@ function mirrorPrim(p: Prim, cx: number): Prim {
   if (p.t === "line") return { ...p, a: m(p.a), b: m(p.b) };
   if (p.t === "circle") return { ...p, c: m(p.c) };
   return { ...p, pts: p.pts.map(m) };
+}
+
+/** Pose de chegada (fim da fase de força), para mostrar apagada atrás da animação: "aonde ir". */
+export function ghost(m: Motion): Prim[] {
+  if (m.loop || m.hold || m.poses.length < 2) return [];
+  return render(m, frame(m, 0.95 * (m.tempo ?? 1)), undefined, true);
 }
 
 // ---------- rastro do movimento ----------

@@ -73,8 +73,29 @@ export function dayByKey(plan: Plan, key: string): PlanDay | undefined {
   return plan.days.find((d) => d.key === key);
 }
 
+/** Versão do plano que valia na data: semanas já passadas guardam o plano de antes da mudança (`past`). */
+export function planOn(plan: Plan, iso: string): Plan {
+  return (plan.past?.find((v) => iso <= v.until)?.plan as Plan | undefined) ?? plan;
+}
+
+/**
+ * Plano novo com o mesmo id do guardado: vale da semana de `today` em diante; as semanas anteriores
+ * continuam com o plano de antes (guardado em `past`, uma versão por semana da mudança).
+ * Plano de outro bloco não herda nada (e `past` vindo de fora é ignorado).
+ */
+export function keepPast(prev: Plan | undefined, next: Plan, today: string): Plan {
+  const { past: _ignored, ...fresh } = next;
+  if (!prev || prev.block.id !== next.block.id) return fresh;
+  const { past = [], ...before } = prev;
+  const until = addDays(mondayOf(today), -1);
+  const add = until >= mondayOf(before.block.startDate) && !past.some((v) => v.until >= until) && JSON.stringify(before) !== JSON.stringify(fresh);
+  const all = add ? [...past, { until, plan: before }] : past;
+  return all.length ? { ...fresh, past: all } : fresh;
+}
+
 /** Chave do dia agendado para a data (rodízio, se houver; senão dia da semana), ou null. */
 export function scheduledKey(plan: Plan, iso: string): string | null {
+  plan = planOn(plan, iso);
   if (plan.rotation) {
     const { pattern } = plan.rotation;
     const start = plan.rotation.start ?? plan.block.startDate;
@@ -87,6 +108,7 @@ export function scheduledKey(plan: Plan, iso: string): string | null {
 
 /** Treino agendado para a data, ou null em dia de descanso. */
 export function scheduledDay(plan: Plan, iso: string): PlanDay | null {
+  plan = planOn(plan, iso);
   const key = scheduledKey(plan, iso);
   return key ? (dayByKey(plan, key) ?? null) : null;
 }

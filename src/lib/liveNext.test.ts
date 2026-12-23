@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillSet, focusOf, liveSteps, nextAfter, nextSetOf, type LEx, type LSet } from "./liveNext";
+import { doneSet, fillSet, fillWithLast, focusOf, liveSteps, nextAfter, nextSetOf, type LEx, type LSet } from "./liveNext";
 
 const set = (id: string, exOrder: number, setIndex: number, done = false, extra: Partial<LSet> = {}): LSet => ({ id, exOrder, setIndex, kind: "work", done, kg: null, reps: null, targetKg: null, targetReps: 10, ...extra });
 const ex = (name: string, restSec = 90, superset?: string): LEx => ({ name, restSec, superset });
@@ -21,15 +21,44 @@ describe("o que vem depois da série (notificação)", () => {
     expect(focusOf(exercises, sets, 2)).toBe(2);
     expect(nextSetOf(sets, 0)).toMatchObject({ n: 2, total: 2, done: 1, set: { id: "a2" } });
   });
-  it("carga: digitada, meta ou a da série anterior", () => {
-    const s = [set("x1", 0, 0, true, { kg: 80, reps: 8 }), set("x2", 0, 1)];
-    expect(fillSet(s, s[1])).toEqual({ kg: 80, reps: 10 });
-    expect(fillSet(s, { ...s[1], targetKg: 85 })).toEqual({ kg: 85, reps: 10 });
-    expect(fillSet(s, { ...s[1], targetReps: "45 s" })).toEqual({ kg: 80, reps: 45 });
+  it("carga: digitada, meta ou a da série anterior; reps e RIR repetem a série anterior", () => {
+    const s = [set("x1", 0, 0, true, { kg: 80, reps: 8, rir: 2 }), set("x2", 0, 1)];
+    expect(fillSet(s, s[1])).toEqual({ kg: 80, reps: 8, rir: 2 });
+    expect(fillSet(s, { ...s[1], targetKg: 85, reps: 6, rir: 1 })).toEqual({ kg: 85, reps: 6, rir: 1 });
+    expect(fillSet(s, { ...s[0], done: false, kg: null, reps: null, rir: null }, 77.5)).toEqual({ kg: 77.5, reps: 10, rir: null }); // 1ª série: treino anterior e meta
+    const r = [set("z1", 0, 0, false, { targetReps: "8–10" })];
+    expect(fillSet(r, r[0], 89, 10)).toEqual({ kg: 89, reps: 10, rir: null }); // faixa: reps do treino anterior
+    expect(fillSet(r, { ...r[0], targetReps: 8 }, 89, 10).reps).toBe(8); // meta exata vale mais
+    const t = [set("y1", 0, 0, false, { targetReps: "45 s" })];
+    expect(fillSet(t, t[0])).toEqual({ kg: null, reps: 45, rir: null });
+    expect(fillSet(s, { ...s[1], kind: "warmup" })).toEqual({ kg: null, reps: 10, rir: null }); // aquecimento não herda do trabalho
   });
   it("sequência de toques: superset alterna e o fim para", () => {
     const steps = liveSteps(exercises, sets);
     expect(steps.map((x) => [x.setId, x.rest])).toEqual([["a2", 150], ["b1", 0], ["c1", 75], ["b2", 0], ["c2", 75], ["d1", 75]]);
     expect(steps.at(-1)!.sets.every((x) => x.done)).toBe(true);
+  });
+});
+
+describe("carga da última vez (bug de 18/12)", () => {
+  const last = [{ kg: 40, reps: 12 }, { kg: 40, reps: 12 }, { kg: 40, reps: 12 }, { kg: 30, reps: 12 }];
+  const today = [set("s1", 0, 0, false, { targetReps: "10–12" }), set("s2", 0, 1, false, { targetReps: "10–12" }), set("s3", 0, 2, false, { targetReps: "10–12" }), set("s4", 0, 3, false, { targetReps: "10–12" })];
+  it("a série N herda a série N, mesmo com a cópia relida do banco (outro objeto)", () => {
+    expect(fillWithLast(today, { ...today[0] }, last)).toMatchObject({ kg: 40, reps: 12 });
+    expect(fillWithLast(today, { ...today[3] }, last).kg).toBe(30); // nada feito hoje: a 4ª de lá
+  });
+  it("feita a 1ª hoje, a carga dela segue (pedido de 03/12); mais séries que da última vez: a última de lá", () => {
+    const done = [{ ...today[0], done: true, kg: 40, reps: 11 }, ...today.slice(1)];
+    expect(fillWithLast(done, { ...done[3] }, last)).toMatchObject({ kg: 40, reps: 11 });
+    expect(fillWithLast([...today, set("s5", 0, 4)], set("s5", 0, 4), last.slice(0, 2)).kg).toBe(40);
+  });
+});
+
+describe("concluir a série", () => {
+  it("marca `auto` só quando nada foi digitado nem tocado", () => {
+    const s: LSet = { id: "a", exOrder: 0, setIndex: 0, kind: "work", done: false, kg: null, reps: null, rir: null };
+    const prev = [{ kg: 50, reps: 8 }];
+    expect(doneSet([s], s, prev)).toMatchObject({ done: true, kg: 50, reps: 8, auto: true });
+    expect(doneSet([s], { ...s, reps: 9, auto: false }, prev).auto).toBeUndefined();
   });
 });

@@ -51,11 +51,21 @@ describe("análise do Claude (pulse/analysis@1)", () => {
   });
 
   it("mensagem a compartilhar leva o pedido, o plano e o relatório", () => {
-    const ctx = planContext({ block: { name: "Bloco Ago–Out", weeks: 13 }, days: [{ key: "A", name: "Peito", exercises: [{ name: "Chest Dips" }] }] }, 12);
+    const ctx = planContext({ block: { id: "b1", name: "Bloco Ago–Out", weeks: 13 }, days: [{ key: "A", name: "Peito", exercises: [{ name: "Chest Dips" }] }] }, 12);
     const msg = shareMessage('{"format":"app-treino/log@1"}', ctx, "Rafael");
     expect(msg).toContain(ANALYSIS_FORMAT);
     expect(msg).toContain("Plano: Bloco Ago–Out · semana 12 de 13");
     expect(msg).toContain("- A Peito: Chest Dips");
     expect(msg).toContain('"format":"app-treino/log@1"');
+    expect(msg).not.toContain("REVISÃO DO FIM DO CICLO");
+  });
+
+  it("revisão do fim do ciclo pede o objetivo e o block para gravar", () => {
+    const ctx = planContext({ block: { id: "nov-dez", name: "Nov–Dez", weeks: 6, goal: "Subir o terra para 150 kg" }, days: [] }, 6);
+    const msg = shareMessage("{}", ctx, "Rafael", true);
+    expect(msg).toContain("REVISÃO DO FIM DO CICLO");
+    expect(msg).toContain('"block": "nov-dez"');
+    expect(msg).toContain("Objetivo do ciclo: Subir o terra para 150 kg");
+    expect(parseAnalysis(JSON.stringify({ format: ANALYSIS_FORMAT, title: "t", summary: "s", block: "nov-dez" }))).toMatchObject({ ok: true, block: { block: "nov-dez" } });
   });
 });

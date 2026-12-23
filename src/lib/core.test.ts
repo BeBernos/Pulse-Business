@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import seed from "../data/seed-plan.json";
 import { LIBRARY as library } from "./library";
-import { blockStatus, mondayOf, nextTrainingDay, scheduledDay, weekLabel, weekOf } from "./calendar";
+import { addDays, blockStatus, keepPast, mondayOf, nextTrainingDay, planOn, scheduledDay, weekLabel, weekOf } from "./calendar";
 import { avgRestSec, e1rm } from "./metrics";
 import { parsePlan, planSchema } from "./plan";
 import { PLATE_COLORS, plateLoad } from "./plates";
@@ -103,7 +103,15 @@ describe("importação de plano", () => {
   it("o plano semente é válido e só usa nomes da biblioteca", () => {
     const r = parsePlan(JSON.stringify(seed), names);
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.warnings).toEqual([]);
+    // o semente é o bloco antigo de 13 semanas: só os avisos de ciclo (Pulse 2) aparecem
+    if (r.ok) expect(r.warnings.filter((w) => !w.startsWith("Ciclo"))).toEqual([]);
+  });
+  it("ciclo fora de 4–6 semanas, sem deload ou sem objetivo vira aviso (não erro)", () => {
+    const short = { ...seed, block: { ...seed.block, weeks: 3, deloadWeeks: [], goal: undefined } };
+    const r = parsePlan(JSON.stringify(short), names);
+    expect(r.ok && r.warnings.filter((w) => w.startsWith("Ciclo"))).toHaveLength(3);
+    const ok = parsePlan(JSON.stringify({ ...seed, block: { ...seed.block, weeks: 5, deloadWeeks: [5], goal: "Força no terra" } }), names);
+    expect(ok.ok && ok.warnings.filter((w) => w.startsWith("Ciclo"))).toEqual([]);
   });
   it("aceita bloco de código markdown colado do chat", () => {
     expect(parsePlan("Segue o plano:\n```json\n" + JSON.stringify(seed) + "\n```\nBom treino!", names).ok).toBe(true);
@@ -267,3 +275,26 @@ describe("supersets", () => {
     if (!r2.ok) expect(r2.errors.join(" ")).toContain("só 1 exercício");
   });
 });
+
+describe("keepPast (mudar o plano não mexe nas semanas passadas)", () => {
+  const base = planSchema.parse(seed);
+  const start = mondayOf(base.block.startDate);
+  const today = addDays(start, 16); // quarta da semana 3
+  const next = structuredClone(base);
+  next.days[0].exercises = next.days[0].exercises.slice(1);
+
+  it("guarda a versão anterior para as semanas que já passaram", () => {
+    const p = keepPast(base, next, today);
+    expect(p.past).toHaveLength(1);
+    expect(p.past![0].until).toBe(addDays(start, 13));
+    expect(planOn(p, addDays(start, 13)).days[0].exercises).toHaveLength(base.days[0].exercises.length);
+    expect(planOn(p, addDays(start, 14))).toBe(p);
+    // segunda mudança na mesma semana não troca a versão guardada
+    const again = keepPast(p, { ...next, notes: ["x"] }, today);
+    expect(again.past).toEqual(p.past);
+    // bloco novo e plano igual não guardam nada
+    expect(keepPast(base, { ...next, block: { ...next.block, id: "outro" } }, today).past).toBeUndefined();
+    expect(keepPast(base, structuredClone(base), today).past).toBeUndefined();
+  });
+});
+

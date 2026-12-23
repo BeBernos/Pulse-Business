@@ -20,6 +20,9 @@
   // Ponte com o Plano da Família (Worker "plano-familia", classe Ponte): peso único e "Treinou hoje?".
   // Ligação interna entre Workers, sem rota pública (worker/ponte.js).
   "services": [{ "binding": "FAMILIA", "service": "plano-familia", "entrypoint": "Ponte" }],
+  // despertador do descanso (worker/push.js), um por aparelho; classe com SQLite = plano grátis
+  "durable_objects": { "bindings": [{ "name": "DESCANSO", "class_name": "Descanso" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Descanso"] }],
   // a cada minuto: envia os lembretes que venceram
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }

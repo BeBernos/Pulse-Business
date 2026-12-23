@@ -1179,21 +1179,6 @@
   "Bend your elbows bringing the bar to your forehead and extend.",
   "Banned in your plan — don't use."
  ],
- "Running in place": [
-  "Standing, jog in place.",
-  "Knees come up a little, arms follow.",
-  "Easy pace for 1–3 min to warm up."
- ],
- "Jumping Jacks": [
-  "Standing, feet together, arms at your sides.",
-  "Jump spreading your legs and bringing your arms overhead; return.",
-  "Land on the balls of your feet, soft knees."
- ],
- "Arm Circles": [
-  "Standing, arms open at shoulder height.",
-  "Draw small circles with your hands and make them bigger.",
-  "Do both directions."
- ],
  "Band Shoulder Dislocates": [
   "Band or stick with a very wide grip, in front of your hips.",
   "With straight arms, take it over your head to behind your body and back.",
@@ -1205,9 +1190,9 @@
   "Don't let elbows and wrists leave the wall."
  ],
  "Shoulder Joints Warmup with Dumbbells": [
-  "Standing, a light dumbbell in each hand, arms at your sides.",
-  "Raise your arms out to the sides up overhead and lower slowly; then roll your shoulders in circles.",
-  "Very light load: it's a warm-up, no pain and no rush."
+  "Standing, very light dumbbells. Raise the elbows out to the sides to shoulder height (forearms pointing down).",
+  "Rotate the forearms up into an L (elbows still) and press the dumbbells overhead.",
+  "Reverse the path on the way down. Light load: it's a warm-up."
  ],
  "Floor Slides": [
   "Lying on your back, arms in a W flat on the floor (knees bent if your lower back needs it).",
@@ -1235,9 +1220,9 @@
   "Torso upright; use your hands behind you if needed."
  ],
  "Knee to Wall Ankle Mobilization": [
-  "Facing the wall, one foot a hand's width from it.",
-  "Drive the knee forward to touch the wall, without lifting the heel.",
-  "If it touches easily, move the foot back. Each side."
+  "Half kneeling, hands on the front knee (with a wall: foot a hand's width from it).",
+  "Drive the knee forward past the toes, without lifting the heel.",
+  "Go back and forth slowly. Each side."
  ],
  "Deep Squat Hold": [
   "Feet shoulder-width, toes slightly out.",
@@ -1318,6 +1303,21 @@
   "On the treadmill, high incline and low speed.",
   "Walk with firm steps, body upright.",
   "Avoid holding the rails — that way the effort is real."
+ ],
+ "Treadmill Walk": [
+  "On the treadmill, no incline, start slow.",
+  "Walk at a pace where you can still talk.",
+  "Body upright, arms loose, without holding the rails."
+ ],
+ "Outdoor Run": [
+  "Start with a few minutes of walking to warm up.",
+  "Run at a steady pace, with short, light steps.",
+  "Torso upright, shoulders loose; finish by walking."
+ ],
+ "Outdoor Walk": [
+  "Pick a flat, safe route.",
+  "Walk at a brisk pace, swinging your arms.",
+  "Body upright; write down time and distance at the end."
  ],
  "Stationary Bike": [
   "Set the seat: knee almost straight with the pedal at the bottom.",
@@ -1414,6 +1414,181 @@
   "Raise that side's arm and lean the torso to the other side, over your head.",
   "The other hand slides on the floor. Each side."
  ],
+ "Single Straight Leg Stretch": [
+  "Lying down, head and shoulders lifted, both legs straight.",
+  "One leg rises to your hands, the other lowers near the floor; switch with two pulses.",
+  "Low back glued to the mat; hips still."
+ ],
+ "Criss Cross": [
+  "Lying down, hands behind your head, head and shoulders lifted.",
+  "Rotate, bringing an elbow toward the opposite bent knee while the other leg extends.",
+  "The twist comes from the ribs, not the neck; elbows wide."
+ ],
+ "Open Leg Rocker": [
+  "Balance on your sit bones, legs straight in a wide V, hands on ankles.",
+  "Round your spine and roll back to your shoulder blades.",
+  "Return to balance without touching your feet down or rolling onto your head."
+ ],
+ "Corkscrew": [
+  "Lying down, arms by your sides, legs together pointing to the ceiling.",
+  "Draw a circle with the legs: to one side, down, across and back up.",
+  "Legs glued together; keep the circle small enough that your low back stays down."
+ ],
+ "Rollover": [
+  "Lying down, arms on the mat, legs together up.",
+  "Take the legs over your head, peeling the hips up until the feet pass your head.",
+  "Roll down one vertebra at a time; weight on the shoulders, never the neck."
+ ],
+ "Neck Pull": [
+  "Lying down, legs straight hip-width apart, hands behind your head.",
+  "Curl up and forward over your legs, then stack the spine upright.",
+  "Roll down slowly, one vertebra at a time; hands never pull the head."
+ ],
+ "Scissors": [
+  "Lying down, lift the hips and support them with your hands, legs to the ceiling.",
+  "Split the legs like scissors: one toward your face, the other away.",
+  "Switch with control; weight on shoulders and elbows, neck free."
+ ],
+ "Bicycle": [
+  "Lying down, hips lifted on your hands, legs up.",
+  "Pedal backward in long strides: one knee bends near your face, the other reaches long.",
+  "Big, controlled movement; neck free."
+ ],
+ "Spine Twist": [
+  "Sit tall, legs together and straight, feet flexed, arms out to the sides.",
+  "Twist to one side in two pulses, growing taller each time.",
+  "Return to center; hips and legs stay still."
+ ],
+ "Jackknife": [
+  "Lying down, arms on the mat, take the legs over your head (like the Rollover).",
+  "Shoot the legs up to the ceiling, body straight on your shoulders.",
+  "Roll down one vertebra at a time until the hips touch the mat."
+ ],
+ "Double Leg Kick": [
+  "Lie face down, cheek on the mat, hands clasped on your back.",
+  "Kick both heels toward your glutes in three pulses.",
+  "Straighten the legs and lift the chest, reaching the hands back; switch cheeks."
+ ],
+ "Swan Dive": [
+  "Lie face down and press the chest up, like the Swan.",
+  "Release the hands and rock: chest down and legs up, then the reverse.",
+  "Keep a firm arch from head to toe; abs engaged."
+ ],
+ "Hip Twist": [
+  "Sit with hands on the mat behind your hips, legs together straight in the air.",
+  "Draw a big circle with the legs: to one side, down and over.",
+  "Chest open; the torso doesn't sway."
+ ],
+ "Leg Pull Back": [
+  "Sit with hands behind your hips, fingers toward your feet; lift the hips into a straight line.",
+  "Kick one straight leg up and lower it without dropping the hips.",
+  "Alternate; shoulders away from your ears."
+ ],
+ "Side Bend": [
+  "Sit sideways on one hand, legs straight, top foot in front.",
+  "Lift the hips into a side plank, sweeping the top arm overhead.",
+  "Lower slowly without sitting down; support shoulder firm. Each side."
+ ],
+ "Boomerang": [
+  "Sit with straight legs crossed, hands on the mat by your hips.",
+  "Roll back with legs overhead, switch the cross and come up into a V (Teaser).",
+  "Hands reach back, legs lower and the torso folds over them."
+ ],
+ "Seal": [
+  "Balance on your sit bones, knees wide, hands through the legs holding the ankles.",
+  "Clap the feet three times and roll back to your shoulder blades; clap again there.",
+  "Roll up to balance without touching your feet down."
+ ],
+ "Crab": [
+  "Sit with crossed legs, knees to chest, hands on your feet.",
+  "Roll back to your shoulder blades, switch the cross and roll forward.",
+  "In front, touch the crown of your head lightly to the mat and come back."
+ ],
+ "Rocking": [
+  "Lie face down, bend the knees and hold the outside of your ankles.",
+  "Press the feet into the hands to lift chest and thighs.",
+  "Rock forward and back keeping the arch firm."
+ ],
+ "Control Balance": [
+  "Roll until the legs are over your head and hold one ankle.",
+  "Lift the other straight leg to the ceiling.",
+  "Switch legs like scissors; weight on the shoulders, neck free."
+ ],
+ "Pilates Push Up": [
+  "Standing, roll down until your hands touch the floor.",
+  "Walk the hands out to a plank and do 3 push-ups, elbows close to the body.",
+  "Walk the hands back to your feet and roll up to standing."
+ ],
+ "Pelvic Curl": [
+  "Lying down, knees bent, feet hip-width on the mat.",
+  "Tuck the pelvis and peel the spine up, one vertebra at a time, to the shoulders.",
+  "Roll down in the same order, top to bottom."
+ ],
+ "Chest Lift": [
+  "Lying down, knees bent, hands behind your head.",
+  "Exhale and lift head and shoulders, eyes toward the knees.",
+  "Lower slowly; low back quiet, chin off the chest."
+ ],
+ "Toe Taps": [
+  "Lying down, legs in tabletop: knees over hips, shins parallel to the floor.",
+  "Lower one foot to tap the mat lightly without changing the knee angle, and return.",
+  "Alternate; the low back stays on the mat."
+ ],
+ "Dead Bug": [
+  "Lying down, arms to the ceiling, legs in tabletop.",
+  "Reach one arm back and the opposite leg long, close to the floor.",
+  "Return and switch; low back glued to the mat the whole time."
+ ],
+ "Half Roll Back": [
+  "Sit tall, knees bent, feet down, arms forward.",
+  "Tuck the pelvis and roll the back halfway down.",
+  "Hold a moment and come back up, stacking the spine."
+ ],
+ "Standing Roll Down": [
+  "Standing, feet hip-width, knees soft.",
+  "Drop the chin and roll the spine down until the hands reach toward the floor.",
+  "Roll up one vertebra at a time; the head arrives last."
+ ],
+ "Side Leg Lift": [
+  "Lie on your side, body in a straight line, head on the lower arm.",
+  "Lift the top straight leg without rolling the hips, then lower slowly.",
+  "Top hip stacked over the bottom one. Each side."
+ ],
+ "Inner Thigh Lift": [
+  "Lie on your side, top leg bent with the foot on the mat in front.",
+  "Lift the bottom straight leg and lower it without touching down.",
+  "Foot flexed; short, controlled range. Each side."
+ ],
+ "Clamshell": [
+  "Lie on your side, hips and knees bent, feet together.",
+  "Open the top knee like a clamshell without separating the feet.",
+  "Hips don't roll back; close slowly. Each side."
+ ],
+ "Kneeling Side Kick": [
+  "Kneeling, lean sideways onto one hand, the other hand behind your head.",
+  "Extend the top leg at hip height.",
+  "Kick it forward and sweep it back without the torso rocking. Each side."
+ ],
+ "Bird Dog": [
+  "On all fours: hands under shoulders, knees under hips.",
+  "Reach one arm forward and the opposite leg back, in line with the body.",
+  "Return and switch; hips level, no twisting."
+ ],
+ "Side Plank": [
+  "Lie on your side, elbow under shoulder, legs stacked and straight.",
+  "Lift the hips until the body forms a straight line.",
+  "Hold and breathe; hips don't sag or shift back. Each side."
+ ],
+ "Double Leg Lift": [
+  "Lying down, hands behind your head or by your sides, legs together to the ceiling.",
+  "Lower the legs together slowly, only as far as the low back stays down.",
+  "Lift back up without momentum."
+ ],
+ "Supine Spine Twist": [
+  "Lying down, arms out on the mat, legs together in tabletop.",
+  "Drop the knees together to one side, rotating the pelvis, shoulders down.",
+  "Return to center with your abs and go to the other side."
+ ],
  "Footwork (Reformer)": [
   "Lying on the carriage, feet on the bar, knees bent.",
   "Straighten your legs pushing the carriage.",
@@ -1444,6 +1619,126 @@
   "Push the carriage back with your knees and return.",
   "Torso still; the movement comes from the thighs."
  ],
+ "Running (Reformer)": [
+  "Lie on the carriage, legs straight, balls of the feet on the bar.",
+  "Drop one heel under the bar while the other knee bends.",
+  "Switch at a steady rhythm; carriage stays still."
+ ],
+ "Bridging (Reformer)": [
+  "Lie on the carriage, feet on the bar, knees bent.",
+  "Peel the hips up into a bridge.",
+  "With hips high, press out and in with the legs; roll down one vertebra at a time."
+ ],
+ "Arms Supine (Reformer)": [
+  "Lie on the carriage, straps in hands, arms to the ceiling, legs in tabletop.",
+  "Press the straight arms down beside the hips.",
+  "Return slowly against the spring; ribs closed."
+ ],
+ "Coordination (Reformer)": [
+  "Lie down, straps in hands, elbows bent, knees to chest.",
+  "Lift your head and extend arms and legs together; open and close the legs.",
+  "Bend the knees, then the elbows, and lower the head."
+ ],
+ "Short Spine (Reformer)": [
+  "Lie down, feet in the straps, legs straight at 45°.",
+  "Take the legs overhead, lifting the hips off the carriage; bend the knees.",
+  "Roll the spine down one vertebra at a time and extend the legs again."
+ ],
+ "Backstroke (Reformer)": [
+  "Lie down, head lifted, straps in hands, hands at forehead, knees to chest.",
+  "Extend arms and legs to the ceiling.",
+  "Circle arms and legs open and around, then curl back in."
+ ],
+ "Teaser (Reformer)": [
+  "Sit in a V on the carriage, legs up, straps in hands, arms parallel to the legs.",
+  "Roll the spine down and back while the legs stay put.",
+  "Come back up to the V, pulling the straps with straight arms."
+ ],
+ "Semi-Circle (Reformer)": [
+  "Lie reversed, hands on the shoulder rests, feet on the bar, hips up.",
+  "Lower the spine, rounding, as the carriage moves out.",
+  "Arch back up and return; one continuous wheel-like move."
+ ],
+ "Stomach Massage (Reformer)": [
+  "Sit at the front of the carriage, feet on the bar, spine rounded, hands behind.",
+  "Straighten the legs to push the carriage and rise onto your toes.",
+  "Bend back in; the torso stays still."
+ ],
+ "Short Box Round Back (Reformer)": [
+  "Sit on the box, feet under the safety strap, arms crossed in front.",
+  "Tuck the pelvis and roll back in a C-curve about halfway.",
+  "Curl back up without momentum."
+ ],
+ "Short Box Flat Back (Reformer)": [
+  "Sit on the box, feet under the strap, arms overhead by your ears.",
+  "Hinge back in one piece with a flat spine.",
+  "Return upright without arching the low back."
+ ],
+ "Short Box Twist (Reformer)": [
+  "Sit on the box, feet under the strap, arms out wide.",
+  "Rotate to one side and lean back in that direction.",
+  "Return upright and to center; switch sides."
+ ],
+ "Short Box Side Over (Reformer)": [
+  "Sit sideways on the box, bottom foot under the strap, hands behind your head.",
+  "Side-bend the torso down over the box.",
+  "Return and reach over the top to the other side. Each side."
+ ],
+ "Pulling Straps (Reformer)": [
+  "Lie face down on the long box, chest at the edge, straps in hands.",
+  "Pull the straight arms back beside the hips, lifting the chest.",
+  "Return slowly; neck long."
+ ],
+ "T Pull (Reformer)": [
+  "Lie face down on the long box, straps in hands, arms out in a T.",
+  "Pull the straight arms out to the hips, lifting the chest.",
+  "Return slowly; shoulder blades together."
+ ],
+ "Chest Expansion (Reformer)": [
+  "Kneel on the carriage facing the straps, arms straight in front.",
+  "Pull the arms back past the hips; look one way, then the other.",
+  "Return with the head centered; torso firm."
+ ],
+ "Kneeling Arms (Reformer)": [
+  "Kneel on the carriage facing away from the straps, arms by your sides.",
+  "Raise the straight arms in front to shoulder height.",
+  "Lower slowly; torso still."
+ ],
+ "Mermaid (Reformer)": [
+  "Sit sideways on the carriage, one hand on the bar, the other arm up.",
+  "Push the bar, sliding the carriage, and side-bend over it.",
+  "Return to center and bend the other way. Each side."
+ ],
+ "Up Stretch (Reformer)": [
+  "Hands on the bar, feet on the carriage, hips high in an inverted V.",
+  "Move forward into a plank, pushing the carriage out.",
+  "Pull back, lifting the hips with your abs."
+ ],
+ "Down Stretch (Reformer)": [
+  "Kneel on the carriage, hands on the bar, hips forward, chest open.",
+  "Push the carriage back with the thighs, keeping the arch.",
+  "Return without losing the open chest."
+ ],
+ "Side Splits (Reformer)": [
+  "Stand sideways, one foot on the platform, the other on the carriage.",
+  "Slide the legs apart, pushing the carriage out.",
+  "Close by squeezing the inner thighs; torso tall."
+ ],
+ "Front Splits (Reformer)": [
+  "One foot on the platform, the back knee on the carriage, hands on the bar.",
+  "Push the carriage back with the back leg, lowering the hips.",
+  "Return with control. Each side."
+ ],
+ "Lunge (Reformer)": [
+  "Front foot on the platform, back foot against the carriage's shoulder rest.",
+  "Slide the carriage back as the front knee bends.",
+  "Rise by pressing through the front leg. Each side."
+ ],
+ "Jumpboard (Reformer)": [
+  "Lie on the carriage, feet on the jumpboard, knees bent.",
+  "Push hard and jump, straightening the legs in the air.",
+  "Land softly, bending the knees."
+ ],
  "Roll Down Bar (Cadillac)": [
   "Seated facing the spring bar, holding it.",
   "Roll the spine back and return.",
@@ -1459,6 +1754,51 @@
   "Lower and raise straight legs.",
   "Lower back on the mat; control the spring."
  ],
+ "Tower (Cadillac)": [
+  "Lie on the table, head toward the bar, feet on the push-through bar.",
+  "Press the bar up and lift the hips high, rolling the spine.",
+  "Bend the knees and roll the spine down one vertebra at a time."
+ ],
+ "Monkey (Cadillac)": [
+  "Lie down, hands on the top bar and feet on the bar next to them.",
+  "Straighten the legs, lifting the hips with a rounded spine.",
+  "Bend and straighten slowly, feeling the backs of the legs."
+ ],
+ "Breathing (Cadillac)": [
+  "Lie down, feet in the straps hung from the top, legs straight.",
+  "Lift the hips until the body forms a line, inhaling.",
+  "Roll down one vertebra at a time, exhaling."
+ ],
+ "Arm Springs Supine (Cadillac)": [
+  "Lie down, head toward the springs, handles in hand, arms to the ceiling.",
+  "Press the straight arms down beside the hips.",
+  "Return slowly; ribs closed."
+ ],
+ "Standing Arm Springs (Cadillac)": [
+  "Stand facing away from the springs, handles in hand, elbows bent by your chest.",
+  "Press the arms forward until straight.",
+  "Return slowly; torso still, no arching."
+ ],
+ "Side-Lying Leg Springs (Cadillac)": [
+  "Lie on your side on the table, top foot in the spring strap.",
+  "Press the straight leg down to meet the bottom leg against the spring.",
+  "Lift slowly; hips stacked. Each side."
+ ],
+ "Cat Stretch (Cadillac)": [
+  "Kneel on the table facing the bar, hands on it.",
+  "Round the spine, pushing the bar down and forward.",
+  "Lengthen into a flat line and come back rounding."
+ ],
+ "Teaser (Cadillac)": [
+  "Sit in a V on the table, hands on the push-through bar overhead.",
+  "Roll the spine down and back, legs still.",
+  "Come back up to the V, pulling the bar."
+ ],
+ "Thigh Stretch (Cadillac)": [
+  "Kneel on the table facing the springs, handles in hand, arms forward.",
+  "Lean the whole body back in one line from knees to head.",
+  "Return using the thighs without breaking at the hips."
+ ],
  "Footwork (Chair)": [
   "Seated on the chair, feet on the pedal.",
   "Press the pedal down and come up controlling the spring.",
@@ -1473,6 +1813,101 @@
   "One foot on top of the chair.",
   "Step up until standing on it and come down slowly.",
   "The bottom foot doesn't push. Each side."
+ ],
+ "Pike (Chair)": [
+  "Stand behind the chair, hands on the pedal, legs straight.",
+  "Press the pedal down as the hips lift into an inverted V.",
+  "Let the pedal rise slowly without dropping the hips."
+ ],
+ "Swan (Chair)": [
+  "Lie face down on the seat, hips at the edge, hands on the pedal below.",
+  "Lift the chest, extending the spine as the pedal rises.",
+  "Lower slowly, reaching long."
+ ],
+ "Teaser (Chair)": [
+  "Sit on the seat, feet on the pedal, arms forward.",
+  "Lean the torso back and lift into a V.",
+  "Return slowly; the pedal doesn't slam."
+ ],
+ "Triceps Dips (Chair)": [
+  "Sit at the front of the seat facing away from the pedal, hands on it.",
+  "Bend the elbows and let the pedal rise.",
+  "Press the pedal down, straightening the arms."
+ ],
+ "Seated Arm Press (Chair)": [
+  "Sit facing the chair, hands on the pedal.",
+  "Press the pedal down with straight arms.",
+  "Let it rise slowly; shoulders away from the ears."
+ ],
+ "Hamstring Curl (Chair)": [
+  "Lie face down on the seat, knees off the edge, heels under the pedal.",
+  "Bend the knees, pulling the pedal up.",
+  "Lower slowly; hips glued to the seat."
+ ],
+ "Washer Woman (Chair)": [
+  "Stand behind the chair and roll down until your hands reach the pedal.",
+  "Press the pedal to the floor, scooping the abs.",
+  "Let it rise slowly and roll up through the spine."
+ ],
+ "Spine Stretch (Chair)": [
+  "Sit on the floor facing the chair, legs apart, hands on the pedal.",
+  "Round forward, pressing the pedal down.",
+  "Roll back up to sit tall."
+ ],
+ "Mermaid (Chair)": [
+  "Sit sideways on the seat, one hand on the pedal, the other arm up.",
+  "Press the pedal down as you side-bend.",
+  "Return growing tall. Each side."
+ ],
+ "Calf Press (Chair)": [
+  "Sit on the seat, balls of the feet on the pedal, knees bent.",
+  "Press the pedal down by pointing the ankles.",
+  "Return slowly to stretch the calves."
+ ],
+ "Swan (Ladder Barrel)": [
+  "Hips over the barrel, face down, feet hooked on the ladder.",
+  "Let the torso drape down over the barrel.",
+  "Rise by extending the spine until the body forms a line."
+ ],
+ "Side Stretch (Ladder Barrel)": [
+  "Lie sideways over the barrel, hip on top, feet hooked on the ladder.",
+  "Side-bend down over the barrel, arms long.",
+  "Return sideways to a straight line. Each side."
+ ],
+ "Sit Ups (Ladder Barrel)": [
+  "Sit on the barrel, feet hooked on the ladder, arms crossed.",
+  "Roll back down over the barrel.",
+  "Curl back up without momentum."
+ ],
+ "Hamstring Stretch (Ladder Barrel)": [
+  "Stand by the barrel with one heel on top of it.",
+  "Hinge over the straight leg, spine long.",
+  "Breathe and return slowly. Each side."
+ ],
+ "Lunge Stretch (Ladder Barrel)": [
+  "Front foot on a ladder rung, back foot on the floor, hands on the barrel.",
+  "Shift the hips forward and down, stretching the front of the back thigh.",
+  "Return slowly. Each side."
+ ],
+ "Chest Opener (Spine Corrector)": [
+  "Sit in front of the arc and lie back over it.",
+  "Take the arms overhead to the floor behind.",
+  "Bring them back up slowly, breathing."
+ ],
+ "Leg Circles (Spine Corrector)": [
+  "Back on the step, hips at the top of the arc, legs to the ceiling.",
+  "Draw circles with the legs together.",
+  "Reverse direction; hips still."
+ ],
+ "Teaser (Spine Corrector)": [
+  "Lie back over the arc, arms overhead.",
+  "Lift into a V, arms and legs up.",
+  "Lower slowly until the back rests on the arc."
+ ],
+ "Side Lift (Spine Corrector)": [
+  "Lie on your side with your waist over the arc, legs straight.",
+  "Lift the torso sideways, hands behind your head.",
+  "Lower slowly over the arc. Each side."
  ],
  "Kettlebell Swing": [
   "Feet apart, kettlebell between your legs.",
@@ -1511,7 +1946,7 @@
  ],
  "Battle Rope Waves": [
   "Half-squat, one end of the rope in each hand.",
-  "Make waves alternating arms.",
+  "Make double waves: both ropes go up and down together.",
   "Knees bent and torso firm."
  ],
  "Medicine Ball Slam": [
@@ -1543,5 +1978,255 @@
   "High plank, feet apart.",
   "Tap the opposite shoulder with one hand and switch.",
   "Hips still, no rotating."
+ ],
+ "Kettlebell Deadlift": [
+  "Feet slightly wider than hips, kettlebell between them.",
+  "Hinge at the hips and bend the knees, grab the handle with a neutral spine and stand up by extending the hips.",
+  "Keep the kettlebell close; don't round your lower back."
+ ],
+ "Single Arm Kettlebell Swing": [
+  "Kettlebell in one hand, between your legs.",
+  "Hinge and drive the weight forward to chest height with your hips.",
+  "Keep shoulders square: don't let the torso twist toward the weight."
+ ],
+ "Kettlebell Clean": [
+  "Start like a swing, kettlebell between your legs.",
+  "Extend the hips and pull the weight close to your body into the rack position (in front of the shoulder).",
+  "Rotate your hand around the handle so the bell doesn't slam your forearm."
+ ],
+ "Kettlebell Press": [
+  "Kettlebell in the rack, elbow against the ribs.",
+  "Press the weight up until the arm is straight beside your ear.",
+  "Brace abs and glutes; don't arch your lower back."
+ ],
+ "Kettlebell Snatch": [
+  "Start like a swing, kettlebell in one hand.",
+  "Drive the hips hard and bring the weight close to your body straight overhead.",
+  "Punch your hand through the handle at the top, arm locked; start light."
+ ],
+ "Turkish Get Up": [
+  "Lying down, kettlebell pressed to the ceiling, same-side knee bent.",
+  "Get up in steps: elbow, hand, hips, knee on the floor, then standing; reverse the same way.",
+  "The loaded arm stays vertical and locked; watch the kettlebell."
+ ],
+ "Kettlebell Halo": [
+  "Standing, hold the kettlebell upside down by the horns in front of your chest.",
+  "Circle the weight around your head, close to the neck, back to the front; switch directions.",
+  "Torso still and abs braced; use a light weight."
+ ],
+ "Kettlebell Windmill": [
+  "Kettlebell overhead, arm locked; feet apart and turned away from the weight.",
+  "Push the hips toward the loaded side and slide the other hand down your leg toward the foot.",
+  "Watch the kettlebell; the top arm stays vertical."
+ ],
+ "Suitcase Carry": [
+  "Kettlebell in one hand at your side, like a suitcase.",
+  "Walk with short steps for the time or distance in your plan.",
+  "Don't lean toward the weight: keep the torso upright."
+ ],
+ "Front Rack Carry": [
+  "Two kettlebells in the rack, in front of the shoulders, elbows down.",
+  "Walk with short steps, breathing without letting the abs go.",
+  "Chest up; don't arch your lower back."
+ ],
+ "TRX Squat": [
+  "Facing the anchor, handles in your hands, arms straight.",
+  "Sit the hips back and down into a squat and stand up.",
+  "The straps only help balance: the work comes from your legs."
+ ],
+ "TRX Lunge": [
+  "Facing the anchor, handles in your hands.",
+  "Step back and lower until the back knee nearly touches the floor; come back.",
+  "Front knee in line with the foot; switch legs."
+ ],
+ "TRX Chest Press": [
+  "Back to the anchor, arms straight in front, body leaning and straight.",
+  "Bend the elbows and lower your chest between your hands; press back.",
+  "Body in a plank; the more you lean, the harder it is."
+ ],
+ "TRX Y Raise": [
+  "Facing the anchor, leaning back, arms straight.",
+  "Pull by opening your arms into a Y overhead, arms straight.",
+  "Shoulders away from your ears; body in a plank."
+ ],
+ "TRX Biceps Curl": [
+  "Facing the anchor, palms up, leaning back.",
+  "Bend the elbows and bring your hands to your forehead; the body rises with them.",
+  "Elbows stay still at shoulder height."
+ ],
+ "TRX Triceps Extension": [
+  "Back to the anchor, arms overhead, body leaning forward.",
+  "Bend the elbows, bringing your hands behind your head, and extend back.",
+  "Elbows point forward and stay still; body in a plank."
+ ],
+ "TRX Pike": [
+  "High plank with feet in the straps, hands under the shoulders.",
+  "Lift your hips into a V, legs straight, bringing your feet toward your hands; return to the plank.",
+  "Shoulders over hands; lower slowly."
+ ],
+ "TRX Hamstring Curl": [
+  "On your back, heels in the straps, hips lifted.",
+  "Bend your knees pulling the heels to your glutes and extend back.",
+  "Keep the hips up the whole time."
+ ],
+ "Medicine Ball Chest Pass": [
+  "Standing, one foot forward, ball in front of your chest.",
+  "Push the ball forward hard with both arms against the wall.",
+  "Catch it on the rebound, absorbing with your arms."
+ ],
+ "Medicine Ball Rotational Throw": [
+  "Side-on to the wall, ball beside your back hip.",
+  "Rotate hips and torso and throw the ball against the wall.",
+  "Power starts in the legs and hips; switch sides."
+ ],
+ "Medicine Ball Overhead Throw": [
+  "Standing, one foot forward, ball above and behind your head.",
+  "Throw the ball forward hard, using your abs.",
+  "Don't over-arch your lower back as the ball goes back."
+ ],
+ "Medicine Ball Woodchop": [
+  "Standing, feet apart, ball above one shoulder.",
+  "Bring the ball down diagonally to outside the opposite knee, squatting slightly.",
+  "Rotate the torso with straight arms; switch sides."
+ ],
+ "Medicine Ball Squat to Press": [
+  "Ball in front of your chest, feet shoulder-width apart.",
+  "Squat, and as you stand, press the ball overhead.",
+  "One continuous movement; don't arch your lower back at the top."
+ ],
+ "Medicine Ball Lunge with Twist": [
+  "Standing, ball in front of your chest.",
+  "Lunge forward and, at the bottom, rotate the torso bringing the ball over the front leg.",
+  "Return to center and stand; front knee in line with the foot."
+ ],
+ "Half Kneeling Hamstring Stretch": [
+  "One knee on the floor, the other leg straight in front, heel down and toes up.",
+  "Lean the torso forward with a straight back and reach the same-side hand to your toes.",
+  "Feel it behind the straight thigh; don't round your back. Each side."
+ ],
+ "Frog Stretch": [
+  "On all fours, spread your knees as wide as you can, feet out in line with the knees.",
+  "Rest on your forearms and slowly push your hips back.",
+  "Feel it on the inner thighs; breathe and release a bit more on each exhale."
+ ],
+ "Foam Roller Glute Release": [
+  "Lying on your back, knees bent, roller under your glutes.",
+  "Let your hips' weight sink into the roller and breathe.",
+  "You can tilt from side to side; no sharp pain."
+ ],
+ "Foam Roller Lower Back Release": [
+  "Lying on your back, knees bent, roller under your lower back.",
+  "Slowly let your weight sink into the roller and breathe.",
+  "Don't force it; if it hurts, remove the roller or move to the glutes."
+ ],
+ "Foam Roller Thoracic Extension": [
+  "Lying on your back, roller under your upper back, knees bent.",
+  "Stretch your arms overhead holding a ball and reach it toward the floor.",
+  "Roll slowly from the upper back to near the lower back, releasing each part."
+ ],
+ "Bodyweight Squat": [
+  "Feet shoulder-width apart, toes slightly out.",
+  "Sit your hips back until your thighs are parallel, arms forward.",
+  "Knees in line with your feet, heels down."
+ ],
+ "Walking Lunges": [
+  "Standing, take a long step forward.",
+  "Lower until the back knee almost touches the floor, then bring the other leg into the next step.",
+  "Torso upright, front knee over your foot."
+ ],
+ "Inchworm": [
+  "Standing, hinge at the hips and place your hands on the floor near your feet.",
+  "Walk your hands out to a high plank, then walk them back.",
+  "Legs as straight as you can; abs tight in the plank."
+ ],
+ "Squat Thrust": [
+  "Squat down and place your hands on the floor in front of your feet.",
+  "Jump your feet back to a plank, then jump them back into the squat.",
+  "Hips in line in the plank, don't let your lower back sag."
+ ],
+ "Hollow Body Hold": [
+  "Lie on your back, arms overhead.",
+  "Lift your shoulders and legs off the floor into a banana shape and hold.",
+  "Lower back glued to the floor; if it arches, bend your knees."
+ ],
+ "Spider-Man Push Up": [
+  "High plank, hands slightly wider than your shoulders.",
+  "As you lower, bring one knee out toward the elbow on the same side.",
+  "Push up, return the leg and switch sides on the next rep."
+ ],
+ "Plank Jacks": [
+  "High plank, hands under your shoulders, feet together.",
+  "Hop your legs apart and hop them back together, like a jumping jack.",
+  "Keep your hips still at shoulder height."
+ ],
+ "High Knees": [
+  "Standing, run in place.",
+  "Drive each knee up to hip height, swinging your arms.",
+  "Land on the balls of your feet, torso upright."
+ ],
+ "Butt Kicks": [
+  "Standing, run in place.",
+  "Kick each heel toward your glutes, thigh pointing down.",
+  "Quick, light rhythm on the balls of your feet."
+ ],
+ "Tuck Jump": [
+  "Feet hip-width apart, in a quarter squat.",
+  "Jump high and pull your knees toward your chest.",
+  "Land softly with bent knees. Careful with knees and lower back."
+ ],
+ "Broad Jump": [
+  "Feet hip-width apart, arms back and hips back.",
+  "Jump forward as far as you can, swinging your arms.",
+  "Land softly in a squat. Careful with knees and lower back."
+ ],
+ "Split Jump": [
+  "In a lunge, one foot forward and the other back.",
+  "Jump and switch legs in the air, landing in a lunge with the other in front.",
+  "Land softly, front knee over your foot. Careful with knees and lower back."
+ ],
+ "Lateral Bound": [
+  "Stand on one leg, knee slightly bent.",
+  "Jump sideways as far as you can and land on the other leg.",
+  "Hold your balance for a moment before going back. Careful with knees and lower back."
+ ],
+ "Pogo Jumps": [
+  "Standing, feet together, knees almost straight.",
+  "Do quick, continuous little hops using only your ankles.",
+  "Touch the floor with the balls of your feet and bounce right off, like a spring."
+ ],
+ "Lateral Box Jump": [
+  "Stand sideways to the box, feet hip-width apart.",
+  "Dip into a squat and jump sideways onto the box.",
+  "Land softly in the middle of the box and step down. Careful with knees and lower back."
+ ],
+ "Plyo Push Up": [
+  "High plank, hands slightly wider than your shoulders.",
+  "Lower and push the floor hard until your hands leave it.",
+  "Land with soft elbows and go into the next rep. You can do it on your knees."
+ ],
+ "Depth Jump": [
+  "Stand on a low box.",
+  "Step off, land on both feet and jump straight up immediately.",
+  "Minimal time on the floor; start with a low box. Careful with knees and lower back."
+ ],
+ "Battle Rope Slams": [
+  "Half-squat, one end of the rope in each hand.",
+  "Raise both ropes overhead and slam them into the floor hard as you squat.",
+  "Use your whole body; keep your torso firm."
+ ],
+ "Battle Rope Side to Side": [
+  "Half-squat, both ends together in front of you.",
+  "Swing the ropes from side to side in an arc, rotating your torso.",
+  "Hips stable; the turn comes from your torso and shoulders."
+ ],
+ "Battle Rope Jumping Jacks": [
+  "Standing, one end of the rope in each hand, feet together.",
+  "Jump your legs and arms out to the sides, like a jumping jack.",
+  "Jump back together; the ropes make an outward wave."
+ ],
+ "Battle Rope Alternating Waves": [
+  "Half-squat, one end of the rope in each hand.",
+  "Make waves alternating arms: one goes up as the other goes down.",
+  "Knees bent and torso firm."
  ]
 }

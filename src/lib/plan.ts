@@ -17,7 +17,7 @@ const weekPrescription = z.object({
 const metric = z.number().nonnegative().optional();
 /** Cardio: metas da sessão (todas opcionais). `machine` sai da biblioteca quando omitido. */
 const cardioTarget = z.object({
-  machine: z.enum(["treadmill", "bike", "stairs"]).optional(),
+  machine: z.enum(["treadmill", "bike", "stairs", "outdoor"]).optional(),
   min: metric,
   km: metric,
   kmh: metric,
@@ -105,6 +105,8 @@ export const planSchema = z
     notes: z.array(z.string()).default([]),
     /** Meta de séries por semana por músculo (ids de `lib/muscles.ts`); Progresso e o resumo da semana comparam com o feito. */
     volumeTargets: z.partialRecord(z.enum(Object.keys(MUSCLES) as [MuscleId, ...MuscleId[]]), z.number().min(0).max(40)).optional(),
+    /** Gerado pelo app (não vem do Claude): o plano como era nas semanas já passadas antes de cada mudança (`keepPast` em lib/calendar). */
+    past: z.array(z.object({ until: isoDate, plan: z.any() })).optional(),
     /** A análise por trás do bloco (o que melhorar e por quê, método), mostrada em Treinos. */
     rationale: z
       .object({
@@ -191,5 +193,10 @@ export function parsePlan(text: string, knownExercises: ReadonlySet<string> = ne
         if (+w < 1 || +w > plan.block.weeks) warnings.push(`${day.key}: "${ex.name}" tem prescrição para a semana ${w}, fora do bloco.`);
     }
   }
+  // ciclo (Pulse 2): 4 a 6 semanas, com deload e um objetivo — aviso, não erro (planos antigos continuam valendo)
+  const b = plan.block;
+  if (b.weeks < 4 || b.weeks > 6) warnings.push(`Ciclo de ${b.weeks} semana(s): o combinado é de 4 a 6.`);
+  if (!b.deloadWeeks.length) warnings.push("Ciclo sem semana de deload (block.deloadWeeks); o combinado é a última semana.");
+  if (!b.goal?.trim()) warnings.push("Ciclo sem objetivo (block.goal): escreva em uma frase o que este ciclo busca.");
   return { ok: true, plan, warnings };
 }

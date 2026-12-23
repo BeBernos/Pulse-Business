@@ -52,6 +52,8 @@ export const STEPS = [
   [`CREATE TABLE IF NOT EXISTS mcp_tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL)`, `CREATE INDEX IF NOT EXISTS mcp_tokens_user ON mcp_tokens (user_id)`],
   // anotações do Feedback do app (o Claude lê no começo de cada sessão; o que vira melhoria vai para src/data/feedback-done.ts)
   [`CREATE TABLE IF NOT EXISTS feedback (user_id TEXT NOT NULL, at INTEGER NOT NULL, text TEXT NOT NULL, route TEXT, version TEXT, received_at INTEGER NOT NULL, PRIMARY KEY (user_id, at))`],
+  // atalho do iPhone (peso e sono do app Saúde): endereço secreto por pessoa, separado do conector do Claude (só grava, não lê)
+  [`CREATE TABLE IF NOT EXISTS atalho_tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL)`],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

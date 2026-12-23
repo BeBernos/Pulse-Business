@@ -8,7 +8,7 @@ import { AsyncButton, BackHeader, Section, Segmented, Sheet, Stepper, Toggle, to
 import { db, dayColor, deletePlan, savePlan, setSetting, type Exercise } from "../db";
 import { useLibrary, useSettings, useToday } from "../hooks";
 import { addDay, DAY_PALETTE, defaultsFor, linkSuperset, moveItem, removeDay, unlinkSuperset, updateDay, validate } from "../lib/builder";
-import { fmtShort, isDeload, weekLabel, weekOf, weekRange } from "../lib/calendar";
+import { fmtShort, isDeload, planOn, weekLabel, weekOf, weekRange } from "../lib/calendar";
 import { guessMachine, MACHINE_LABEL, MACHINE_METRICS, METRICS as CARDIO_METRICS, type CardioMetric } from "../lib/cardio";
 import type { CardioTarget, DayBlock, Plan, PlanExercise, Weekday } from "../lib/plan";
 import { fmtKg, fmtRest, prescribe, summarize, supersetGroups } from "../lib/prescription";
@@ -200,6 +200,22 @@ export function ProgramEditor({ id }: { id: string }) {
 
 /* =================== Dia =================== */
 
+/** Semana já passada com o plano de antes da mudança: só leitura. */
+function PastWeek({ plan, dayKey, week }: { plan: Plan; dayKey: string; week: number }) {
+  const day = plan.days.find((d) => d.key === dayKey);
+  return (
+    <div className="card" style={{ padding: 12 }}>
+      <div className="small muted" style={{ marginBottom: 8 }}>{tr("Semana já treinada: o plano mudou depois, então ela fica como era.")}</div>
+      {!day?.exercises.length ? <div className="small">{tr("Este dia não existia nesta semana.")}</div> : day.exercises.map((ex, i) => (
+        <div key={i} className="row small" style={{ gap: 8, padding: "4px 0" }}>
+          <span className="grow" style={{ minWidth: 0 }}>{ex.name}</span>
+          <span className="num muted">{summarize(prescribe(plan, ex, week), ex)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DayEditor({ planId, dayKey, week: weekParam }: { planId: string; dayKey: string; week?: number }) {
   const { stored, plan, update } = usePlanEditor(planId);
   const library = useLibrary();
@@ -218,6 +234,8 @@ export function DayEditor({ planId, dayKey, week: weekParam }: { planId: string;
   // semana mostrada: a escolhida, a do link (agenda do Início) ou a de hoje — o deload muda as séries
   const week = Math.min(Math.max(pickedWeek ?? weekParam ?? weekOf(plan, today), 1), plan.block.weeks);
   const color = dayColor(plan, day);
+  // semana que já passou antes de uma mudança no plano: mostra como era, sem editar
+  const then = planOn(plan, weekRange(plan, week).start);
   const setExercises = (fn: (ex: PlanExercise[]) => PlanExercise[]) => update((p) => updateDay(p, dayKey, { exercises: fn(p.days.find((d) => d.key === dayKey)!.exercises) }));
 
   const addExercises = (picked: Exercise[]) => {
@@ -267,6 +285,7 @@ export function DayEditor({ planId, dayKey, week: weekParam }: { planId: string;
         </div>
       )}
       {plan.block.weeks > 1 && <div className="tiny muted" style={{ margin: "6px 2px 10px" }}>{tr("Semana {0}", week)}{weekLabel(plan, week) ? ` · ${weekLabel(plan, week)}` : ""} — {tr("séries e cargas exatamente como vão aparecer no treino")}</div>}
+      {then !== plan ? <PastWeek plan={then} dayKey={dayKey} week={week} /> : <>
       {day.exercises.length === 0 && (
         <button className="card tap center" onClick={() => setPicking(true)} style={{ padding: 28 }}>
           <span className="ico" style={{ margin: "0 auto 10px" }}><Icon name="plus" /></span>
@@ -328,12 +347,13 @@ export function DayEditor({ planId, dayKey, week: weekParam }: { planId: string;
           );
         }}
       />
+      </>}
 
       <Section title={tr("Aquecimento e cardio")} />
       <div className="stack">
         <label className="field">
           <span>{tr("Aquecimento (um item por linha)")}</span>
-          <textarea className="input" style={{ minHeight: 90 }} defaultValue={(day.warmup ?? []).join("\n")} placeholder={tr("Running in place 2 min\nShoulder joints warmup 2×15")}
+          <textarea className="input" style={{ minHeight: 90 }} defaultValue={(day.warmup ?? []).join("\n")} placeholder={tr("Cat-Cow 8\nShoulder joints warmup 2×15")}
             onBlur={(e) => update((p) => updateDay(p, dayKey, { warmup: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) }))} />
         </label>
         <label className="field">

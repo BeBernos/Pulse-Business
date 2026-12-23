@@ -69,10 +69,11 @@ export async function encryptPayload(sub, plaintext) {
 }
 
 /**
- * Envia uma notificação. Retorna { ok, status, gone } — gone=true quando o
+ * Envia uma notificação. Retorna { ok, status, reason, gone } — reason = o que o serviço respondeu ao recusar
+ * (a Apple manda {"reason":"BadJwtToken"}); gone=true quando o
  * serviço de push diz que a inscrição morreu (404/410) e deve ser apagada.
  */
-export async function sendPush(sub, payload, { vapid, subject, ttl = 3600, urgency = "high", topic } = {}) {
+export async function sendPush(sub, payload, { vapid, subject, ttl = 3600, urgency = "high" } = {}) {
   const body = await encryptPayload(sub, JSON.stringify(payload));
   const headers = {
     Authorization: await vapidHeader(sub.endpoint, vapid, subject),
@@ -81,7 +82,8 @@ export async function sendPush(sub, payload, { vapid, subject, ttl = 3600, urgen
     TTL: String(ttl),
     Urgency: urgency,
   };
-  if (topic) headers.Topic = topic.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
+  // sem o cabeçalho Topic: a Apple recusa os nossos (400 BadWebPushTopic) e quem troca o aviso repetido é a `tag`, no aparelho
   const res = await fetch(sub.endpoint, { method: "POST", headers, body });
-  return { ok: res.ok, status: res.status, gone: res.status === 404 || res.status === 410 };
+  const reason = res.ok ? undefined : (await res.text().catch(() => "")).slice(0, 200);
+  return { ok: res.ok, reason, status: res.status, gone: res.status === 404 || res.status === 410 };
 }

@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useRef, useState } from "react";
 import { db, effectiveRestrictions, getSettings, type AppSettings, type StoredPlan } from "./db";
 import { isoDay } from "./lib/calendar";
+import { strengthSets } from "./lib/analytics";
 import type { Restriction } from "./lib/plan";
 
 export function useSettings(): AppSettings | undefined {
@@ -100,8 +101,8 @@ export function useTrainingData() {
   return useLiveQuery(async () => {
     const sessions = (await db.sessions.where("status").equals("done").toArray()).sort((a, b) => a.startedAt - b.startedAt);
     const done = await db.sets.filter((s) => s.done && s.kind === "work").toArray();
-    // mobilidade e cardio ficam fora de volume, recordes e contagem de séries (cardio tem análise própria)
-    const sets = done.filter((s) => !s.mode);
+    // mobilidade, aquecimento e cardio ficam fora de volume, recordes e contagem de séries (cardio tem análise própria)
+    const sets = strengthSets(done, sessions);
     const cardio = done.filter((s) => s.mode === "cardio");
     const skips = await db.skips.toArray();
     return { sessions, sets, skips, cardio };

@@ -1,61 +1,5 @@
 [
  {
-  "name": "Running in place",
-  "group": "Mobilidade",
-  "equipment": "Peso Corporal",
-  "pattern": "Aquecimento",
-  "unilateral": false,
-  "blocks": [],
-  "notes": "Aquecimento geral: 1–3 min, ritmo leve.",
-  "vetoed": false,
-  "muscles": {
-   "primary": [
-    "quadriceps"
-   ],
-   "secondary": [
-    "gastrocnemio"
-   ]
-  },
-  "kind": "mobility"
- },
- {
-  "name": "Jumping Jacks",
-  "group": "Mobilidade",
-  "equipment": "Peso Corporal",
-  "pattern": "Aquecimento",
-  "unilateral": false,
-  "blocks": [],
-  "notes": "Aquecimento geral.",
-  "vetoed": false,
-  "muscles": {
-   "primary": [
-    "gastrocnemio"
-   ],
-   "secondary": [
-    "delt_lat"
-   ]
-  },
-  "kind": "mobility"
- },
- {
-  "name": "Arm Circles",
-  "group": "Mobilidade",
-  "equipment": "Peso Corporal",
-  "pattern": "Aquecimento",
-  "unilateral": false,
-  "blocks": [],
-  "notes": "Círculos pequenos → grandes, nos dois sentidos.",
-  "vetoed": false,
-  "muscles": {
-   "primary": [
-    "delt_lat",
-    "manguito"
-   ],
-   "secondary": []
-  },
-  "kind": "mobility"
- },
- {
   "name": "Band Shoulder Dislocates",
   "group": "Mobilidade",
   "equipment": "Elástico",
@@ -493,6 +437,101 @@
   "kind": "mobility"
  },
  {
+  "name": "Half Kneeling Hamstring Stretch",
+  "group": "Mobilidade",
+  "equipment": "Peso Corporal",
+  "pattern": "Alongamento",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Um joelho no chão, a outra perna esticada à frente; mão do mesmo lado na ponta do pé; por lado.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "posterior"
+   ],
+   "secondary": [
+    "gastrocnemio",
+    "lombar"
+   ]
+  },
+  "kind": "mobility"
+ },
+ {
+  "name": "Frog Stretch",
+  "group": "Mobilidade",
+  "equipment": "Peso Corporal",
+  "pattern": "Alongamento",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De quatro, joelhos bem abertos; leva o quadril para trás e segura.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "adutores"
+   ],
+   "secondary": [
+    "gluteo"
+   ]
+  },
+  "kind": "mobility"
+ },
+ {
+  "name": "Foam Roller Glute Release",
+  "group": "Mobilidade",
+  "equipment": "Rolo de espuma",
+  "pattern": "Liberação miofascial",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Rolinho sob o glúteo, barriga para cima; solta o peso.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo"
+   ],
+   "secondary": [
+    "gluteo_medio"
+   ]
+  },
+  "kind": "mobility"
+ },
+ {
+  "name": "Foam Roller Lower Back Release",
+  "group": "Mobilidade",
+  "equipment": "Rolo de espuma",
+  "pattern": "Liberação miofascial",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Rolinho sob a lombar, barriga para cima; solta o peso.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar"
+   ],
+   "secondary": []
+  },
+  "kind": "mobility"
+ },
+ {
+  "name": "Foam Roller Thoracic Extension",
+  "group": "Mobilidade",
+  "equipment": "Rolo de espuma",
+  "pattern": "Liberação miofascial",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Rolinho no alto das costas, braços esticados acima da cabeça com uma bola; rola até a lombar.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "costas_media"
+   ],
+   "secondary": [
+    "lombar",
+    "dorsal"
+   ]
+  },
+  "kind": "mobility"
+ },
+ {
   "name": "Treadmill",
   "group": "Cardio",
   "equipment": "Máquina",
@@ -500,6 +539,28 @@
   "unilateral": false,
   "blocks": [],
   "notes": "Esteira: tempo, distância, velocidade, inclinação, FC, kcal.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "gastrocnemio",
+    "posterior"
+   ]
+  },
+  "kind": "cardio",
+  "machine": "treadmill"
+ },
+ {
+  "name": "Treadmill Walk",
+  "group": "Cardio",
+  "equipment": "Máquina",
+  "pattern": "Cardio",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Caminhada na esteira, sem inclinação: tempo, distância, velocidade, FC, kcal.",
   "vetoed": false,
   "muscles": {
    "primary": [
@@ -601,6 +662,50 @@
   },
   "kind": "cardio",
   "machine": "stairs"
+ },
+ {
+  "name": "Outdoor Run",
+  "group": "Cardio",
+  "equipment": "Peso Corporal",
+  "pattern": "Cardio",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Corrida ao ar livre: tempo, distância, velocidade, FC, kcal.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "gastrocnemio",
+    "posterior"
+   ]
+  },
+  "kind": "cardio",
+  "machine": "outdoor"
+ },
+ {
+  "name": "Outdoor Walk",
+  "group": "Cardio",
+  "equipment": "Peso Corporal",
+  "pattern": "Cardio",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Caminhada ao ar livre: tempo, distância, velocidade, FC, kcal.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "gastrocnemio",
+    "posterior"
+   ]
+  },
+  "kind": "cardio",
+  "machine": "outdoor"
  },
  {
   "name": "The Hundred",
@@ -900,6 +1005,666 @@
   }
  },
  {
+  "name": "Single Straight Leg Stretch",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Cabeça fora do chão; pernas esticadas em tesoura, a mão puxa a perna de cima.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Criss Cross",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos atrás da cabeça; gira o tronco levando o cotovelo ao joelho oposto.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos",
+    "abdomen"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "name": "Open Leg Rocker",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Equilíbrio em V com pernas abertas segurando os tornozelos; rola até as escápulas e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Corkscrew",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pernas juntas para cima desenham um círculo; costas no chão.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "obliquos"
+   ],
+   "secondary": [
+    "adutores"
+   ]
+  }
+ },
+ {
+  "name": "Rollover",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pernas passam por cima da cabeça e voltam vértebra por vértebra.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Neck Pull",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos atrás da cabeça; sobe enrolando, alonga para a frente e desce devagar.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "lombar",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Scissors",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Quadril no ar apoiado nas mãos; as pernas abrem em tesoura.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Bicycle",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Quadril no ar apoiado nas mãos; as pernas pedalam para trás.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "gluteo",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Spine Twist",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Sentado alto, pernas juntas, braços abertos; gira o tronco e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Jackknife",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pernas sobem até o teto num canivete e descem devagar.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "lombar",
+    "gluteo"
+   ]
+  }
+ },
+ {
+  "name": "Double Leg Kick",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De bruços, mãos nas costas: calcanhares batem no glúteo, depois o peito sobe.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "posterior"
+   ],
+   "secondary": [
+    "gluteo",
+    "costas_media"
+   ]
+  }
+ },
+ {
+  "name": "Swan Dive",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De bruços, sobe o peito e balança para a frente e para trás como gangorra.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "gluteo"
+   ],
+   "secondary": [
+    "costas_media",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Hip Twist",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado com as mãos atrás; pernas juntas no ar desenham um círculo.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "obliquos"
+   ],
+   "secondary": [
+    "delt_ant",
+    "triceps"
+   ]
+  }
+ },
+ {
+  "name": "Leg Pull Back",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Prancha de costas com as mãos atrás; chuta uma perna para cima por vez.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "posterior"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_post",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Side Bend",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Prancha lateral partindo de sentado; o quadril sobe em arco e desce.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "delt_lat",
+    "gluteo_medio"
+   ]
+  }
+ },
+ {
+  "name": "Boomerang",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado de pernas cruzadas: rola para trás, troca o cruzamento e volta em Teaser.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Seal",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Bola com as mãos por dentro dos pés; bate os pés três vezes e rola.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Crab",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pernas cruzadas e joelhos ao peito; rola para trás e para a frente até o topo da cabeça.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Rocking",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De bruços segurando os tornozelos; balança em arco para a frente e para trás.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar"
+   ],
+   "secondary": [
+    "gluteo",
+    "peito",
+    "delt_ant"
+   ]
+  }
+ },
+ {
+  "name": "Control Balance",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Em cima dos ombros com as pernas por cima da cabeça; uma perna sobe ao teto.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "gluteo"
+   ],
+   "secondary": [
+    "posterior",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Pilates Push Up",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Em pé, enrola até as mãos no chão, caminha até a prancha, faz flexões e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "peito",
+    "abdomen"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_ant",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Pelvic Curl",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Ponte enrolando: o quadril sobe vértebra por vértebra e desce igual.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "posterior"
+   ],
+   "secondary": [
+    "abdomen",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Chest Lift",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos atrás da cabeça; tira cabeça e ombros do chão e desce devagar.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  }
+ },
+ {
+  "name": "Toe Taps",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pernas em mesa (90°); um pé de cada vez desce até tocar o chão.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Dead Bug",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Braços para o teto, pernas em mesa; estica braço e perna opostos.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "obliquos"
+   ]
+  }
+ },
+ {
+  "name": "Half Roll Back",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado, joelhos dobrados; enrola para trás até a metade e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Standing Roll Down",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Em pé, enrola a coluna até as mãos perto do chão e sobe igual.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Side Leg Lift",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Deitado de lado, pernas juntas e esticadas; a de cima sobe e desce.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo_medio"
+   ],
+   "secondary": [
+    "obliquos"
+   ]
+  }
+ },
+ {
+  "name": "Inner Thigh Lift",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Deitado de lado, pé de cima à frente; a perna de baixo sobe e desce.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "adutores"
+   ],
+   "secondary": [
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Clamshell",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Deitado de lado, joelhos dobrados e pés juntos; o joelho de cima abre como concha.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo_medio"
+   ],
+   "secondary": [
+    "gluteo"
+   ]
+  }
+ },
+ {
+  "name": "Kneeling Side Kick",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Ajoelhado de lado com uma mão no chão; a perna de cima chuta à frente e atrás.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo_medio",
+    "obliquos"
+   ],
+   "secondary": [
+    "gluteo",
+    "delt_lat"
+   ]
+  }
+ },
+ {
+  "name": "Bird Dog",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Quatro apoios; estica braço e perna opostos e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "gluteo"
+   ],
+   "secondary": [
+    "abdomen",
+    "delt_ant"
+   ]
+  }
+ },
+ {
+  "name": "Side Plank",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Prancha lateral no antebraço, corpo em linha reta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "gluteo_medio",
+    "delt_lat"
+   ]
+  }
+ },
+ {
+  "name": "Double Leg Lift",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Deitado, pernas juntas para cima; descem devagar e voltam.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "adutores"
+   ]
+  }
+ },
+ {
+  "name": "Supine Spine Twist",
+  "group": "Pilates",
+  "equipment": "Colchonete",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Deitado, pernas em mesa; os joelhos caem para um lado e voltam.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "abdomen"
+   ]
+  }
+ },
+ {
   "name": "Footwork (Reformer)",
   "group": "Pilates",
   "equipment": "Reformer",
@@ -1014,6 +1779,465 @@
   }
  },
  {
+  "name": "Running (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pés na barra na ponta; um calcanhar desce enquanto o outro sobe.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gastrocnemio"
+   ],
+   "secondary": [
+    "soleo",
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Bridging (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pés na barra; quadril sobe em ponte e o carrinho vai e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "posterior"
+   ],
+   "secondary": [
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Arms Supine (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Deitado, alças nas mãos; os braços descem do teto até o quadril.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "dorsal",
+    "triceps"
+   ],
+   "secondary": [
+    "abdomen",
+    "delt_post"
+   ]
+  }
+ },
+ {
+  "name": "Coordination (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Cabeça fora, pernas e braços esticam juntos, as pernas abrem e fecham e tudo volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "triceps",
+    "adutores"
+   ]
+  }
+ },
+ {
+  "name": "Short Spine (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pés nas alças; as pernas passam por cima da cabeça e a coluna desce enrolando.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Backstroke (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos e joelhos encolhidos; braços e pernas sobem ao teto, abrem e voltam.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "delt_ant",
+    "adutores"
+   ]
+  }
+ },
+ {
+  "name": "Teaser (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Em V no carrinho, alças nas mãos; desce e sobe a coluna.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "dorsal",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Semi-Circle (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos nos apoios dos ombros, pés na barra; a coluna desce em arco e sobe.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "gluteo"
+   ],
+   "secondary": [
+    "abdomen",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Stomach Massage (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado na beira do carrinho, pés na barra; estica e dobra as pernas.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "quadriceps"
+   ],
+   "secondary": [
+    "gastrocnemio"
+   ]
+  }
+ },
+ {
+  "name": "Short Box Round Back (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado na caixa, pés na alça; enrola para trás e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Short Box Flat Back (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado na caixa, braços para cima; inclina para trás com a coluna reta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "lombar",
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Short Box Twist (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado na caixa, braços abertos; gira o tronco e inclina para trás.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Short Box Side Over (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Sentado de lado na caixa, um pé na alça; inclina de lado sobre a caixa e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "gluteo_medio"
+   ]
+  }
+ },
+ {
+  "name": "Pulling Straps (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De bruços na caixa comprida, puxa as alças até o quadril.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "dorsal",
+    "delt_post"
+   ],
+   "secondary": [
+    "lombar",
+    "triceps"
+   ]
+  }
+ },
+ {
+  "name": "T Pull (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De bruços na caixa, braços abertos em T puxam até o quadril.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_post",
+    "costas_media"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Chest Expansion (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Ajoelhado, alças nas mãos; puxa os braços para trás e gira a cabeça.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_post",
+    "triceps"
+   ],
+   "secondary": [
+    "costas_media",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Kneeling Arms (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Ajoelhado de costas para as alças; os braços sobem à frente.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_ant"
+   ],
+   "secondary": [
+    "abdomen",
+    "peito"
+   ]
+  }
+ },
+ {
+  "name": "Mermaid (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Sentado de lado, mão na barra; o carrinho vai e o tronco inclina de lado.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos",
+    "dorsal"
+   ],
+   "secondary": [
+    "delt_lat"
+   ]
+  }
+ },
+ {
+  "name": "Up Stretch (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos na barra, pés no carrinho; do V invertido para a prancha e de volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "delt_ant"
+   ],
+   "secondary": [
+    "triceps",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Down Stretch (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Ajoelhado, mãos na barra; o peito abre em arco e o carrinho vai para trás.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "delt_ant"
+   ],
+   "secondary": [
+    "triceps",
+    "gluteo"
+   ]
+  }
+ },
+ {
+  "name": "Side Splits (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Em pé, um pé no carrinho e outro na plataforma; abre as pernas para o lado e fecha.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "adutores",
+    "gluteo_medio"
+   ],
+   "secondary": [
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Front Splits (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Um pé na plataforma, o outro joelho no carrinho; desliza para trás e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "quadriceps"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Lunge (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Pé da frente na plataforma, o de trás no carrinho; desce em afundo.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Jumpboard (Reformer)",
+  "group": "Pilates",
+  "equipment": "Reformer",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Prancha de salto no lugar da barra; saltos deitado com as duas pernas.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gastrocnemio"
+   ],
+   "secondary": [
+    "gluteo"
+   ]
+  }
+ },
+ {
   "name": "Roll Down Bar (Cadillac)",
   "group": "Pilates",
   "equipment": "Cadillac",
@@ -1072,6 +2296,179 @@
   }
  },
  {
+  "name": "Tower (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Deitado, pés na barra de empurrar presa em cima; estica as pernas e enrola o quadril para cima.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "posterior",
+    "abdomen"
+   ],
+   "secondary": [
+    "gluteo",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Monkey (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos e pés na barra de cima; quadril balança e alonga a parte de trás das pernas.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "posterior"
+   ],
+   "secondary": [
+    "dorsal",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Breathing (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Pés nas alças de cima; quadril e pernas sobem em linha e descem respirando.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "gluteo"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Arm Springs Supine (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Deitado, alças das molas nas mãos; os braços descem do teto até o quadril.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "dorsal",
+    "triceps"
+   ],
+   "secondary": [
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Standing Arm Springs (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Em pé de costas para as molas; os braços empurram para a frente.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "peito",
+    "delt_ant"
+   ],
+   "secondary": [
+    "triceps",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Side-Lying Leg Springs (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Deitado de lado, pé de cima na mola; a perna desce e sobe.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "adutores",
+    "gluteo_medio"
+   ],
+   "secondary": [
+    "obliquos"
+   ]
+  }
+ },
+ {
+  "name": "Cat Stretch (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Ajoelhado, mãos na barra de empurrar; a coluna arredonda e alonga para a frente.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "dorsal"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Teaser (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Em V, mãos na barra de empurrar; desce e sobe a coluna com ajuda da mola.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "dorsal",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Thigh Stretch (Cadillac)",
+  "group": "Pilates",
+  "equipment": "Cadillac",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Ajoelhado, alças nas mãos; o corpo inteiro inclina para trás em bloco.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "abdomen"
+   ],
+   "secondary": [
+    "gluteo"
+   ]
+  }
+ },
+ {
   "name": "Footwork (Chair)",
   "group": "Pilates",
   "equipment": "Chair",
@@ -1125,6 +2522,365 @@
    ],
    "secondary": [
     "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Pike (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos no pedal, pés no chão; o quadril sobe em V e o pedal desce.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "delt_ant"
+   ],
+   "secondary": [
+    "triceps",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Swan (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De bruços na chair, mãos no pedal; o peito sobe e o pedal acompanha.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "costas_media"
+   ],
+   "secondary": [
+    "gluteo",
+    "triceps"
+   ]
+  }
+ },
+ {
+  "name": "Teaser (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado em V na chair, pés no pedal; desce e sobe o tronco.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Triceps Dips (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado na beira de costas, mãos no pedal ao lado; desce e sobe o pedal com os braços.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "delt_ant",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Seated Arm Press (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado de frente para o pedal, mãos nele; empurra para baixo com os braços esticados.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "dorsal",
+    "triceps"
+   ],
+   "secondary": [
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Hamstring Curl (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De bruços no assento, calcanhares no pedal; dobra os joelhos levando o pedal.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "posterior"
+   ],
+   "secondary": [
+    "gluteo",
+    "gastrocnemio"
+   ]
+  }
+ },
+ {
+  "name": "Washer Woman (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Em pé atrás da chair, tronco enrolado, mãos no pedal; desce e sobe o pedal.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "lombar"
+   ],
+   "secondary": [
+    "posterior",
+    "delt_ant"
+   ]
+  }
+ },
+ {
+  "name": "Spine Stretch (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado no chão de frente para a chair, mãos no pedal; enrola o tronco para a frente.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Mermaid (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Sentado de lado no assento, uma mão no pedal; inclina o tronco de lado e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos",
+    "dorsal"
+   ],
+   "secondary": [
+    "delt_lat"
+   ]
+  }
+ },
+ {
+  "name": "Calf Press (Chair)",
+  "group": "Pilates",
+  "equipment": "Chair",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado, pontas dos pés no pedal; o calcanhar sobe e desce.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gastrocnemio"
+   ],
+   "secondary": [
+    "soleo"
+   ]
+  }
+ },
+ {
+  "name": "Swan (Ladder Barrel)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Quadril sobre o barril, pés na escada; o tronco desce sobre o barril e sobe estendendo.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "lombar",
+    "gluteo"
+   ],
+   "secondary": [
+    "costas_media",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Side Stretch (Ladder Barrel)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "De lado sobre o barril, pés na escada; inclina sobre o barril e volta.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "dorsal",
+    "gluteo_medio"
+   ]
+  }
+ },
+ {
+  "name": "Sit Ups (Ladder Barrel)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sentado no barril, pés na escada; desce arredondando e sobe.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Hamstring Stretch (Ladder Barrel)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Calcanhar no alto do barril; o tronco inclina sobre a perna.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "posterior"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Lunge Stretch (Ladder Barrel)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Pé da frente no degrau, mãos no barril; o quadril desce à frente.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "adutores"
+   ]
+  }
+ },
+ {
+  "name": "Chest Opener (Spine Corrector)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Costas sobre o arco, braços abrem para trás da cabeça.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "peito",
+    "abdomen"
+   ],
+   "secondary": [
+    "delt_ant"
+   ]
+  }
+ },
+ {
+  "name": "Leg Circles (Spine Corrector)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Quadril sobre o arco, pernas para cima; desenham círculos.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "adutores"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Teaser (Spine Corrector)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Costas no arco; sobe em V e desce sobre o arco.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Side Lift (Spine Corrector)",
+  "group": "Pilates",
+  "equipment": "Barrel",
+  "pattern": "Pilates",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Deitado de lado sobre o arco; tronco e pernas sobem de lado.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "gluteo_medio"
    ]
   }
  },
@@ -1271,7 +3027,7 @@
   "pattern": "Funcional",
   "unilateral": false,
   "blocks": [],
-  "notes": "Semi-agachado, ondas alternadas com as cordas.",
+  "notes": "Semi-agachado, ondas duplas: as duas cordas sobem e descem juntas.",
   "vetoed": false,
   "muscles": {
    "primary": [
@@ -1398,6 +3154,909 @@
    ],
    "secondary": [
     "delt_ant"
+   ]
+  }
+ },
+ {
+  "name": "Kettlebell Deadlift",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Kettlebell entre os pés; dobra o quadril com a coluna neutra e sobe empurrando o chão.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "posterior"
+   ],
+   "secondary": [
+    "lombar",
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Single Arm Kettlebell Swing",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Swing com uma mão; o tronco não gira para o lado do peso.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "posterior"
+   ],
+   "secondary": [
+    "lombar",
+    "delt_ant",
+    "obliquos"
+   ]
+  }
+ },
+ {
+  "name": "Kettlebell Clean",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Do balanço entre as pernas até o rack, com o cotovelo colado ao corpo.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "posterior"
+   ],
+   "secondary": [
+    "trapezio_sup",
+    "antebraco",
+    "biceps"
+   ]
+  }
+ },
+ {
+  "name": "Kettlebell Press",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Do rack até acima da cabeça, sem arquear a lombar.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_ant"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_lat",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Kettlebell Snatch",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Do balanço direto para acima da cabeça num movimento só.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "posterior"
+   ],
+   "secondary": [
+    "delt_ant",
+    "trapezio_sup",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Turkish Get Up",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Deitado até em pé com o kettlebell sempre acima, olhando para ele.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "delt_ant"
+   ],
+   "secondary": [
+    "gluteo",
+    "obliquos",
+    "quadriceps",
+    "manguito"
+   ]
+  }
+ },
+ {
+  "name": "Kettlebell Halo",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Kettlebell pela alça, dá a volta em torno da cabeça; alterna o sentido.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_ant",
+    "manguito"
+   ],
+   "secondary": [
+    "triceps",
+    "abdomen",
+    "trapezio_sup"
+   ]
+  }
+ },
+ {
+  "name": "Kettlebell Windmill",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Braço do peso vertical; o quadril vai para o lado e a outra mão desce até o pé.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos",
+    "gluteo_medio"
+   ],
+   "secondary": [
+    "delt_ant",
+    "posterior",
+    "manguito"
+   ]
+  }
+ },
+ {
+  "name": "Suitcase Carry",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Caminha com peso numa mão só, sem inclinar o tronco.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos",
+    "antebraco"
+   ],
+   "secondary": [
+    "trapezio_sup",
+    "abdomen",
+    "gluteo_medio"
+   ]
+  }
+ },
+ {
+  "name": "Front Rack Carry",
+  "group": "Funcional",
+  "equipment": "Kettlebell",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Caminha com os kettlebells em rack, cotovelos para baixo.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "costas_media"
+   ],
+   "secondary": [
+    "delt_ant",
+    "biceps",
+    "gluteo"
+   ]
+  }
+ },
+ {
+  "name": "TRX Squat",
+  "group": "Funcional",
+  "equipment": "TRX",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Segura as alças para equilibrar; desce o quadril para trás.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "posterior",
+    "adutores"
+   ]
+  }
+ },
+ {
+  "name": "TRX Lunge",
+  "group": "Funcional",
+  "equipment": "TRX",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Afundo para trás segurando as alças.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "posterior",
+    "gluteo_medio"
+   ]
+  }
+ },
+ {
+  "name": "TRX Chest Press",
+  "group": "Funcional",
+  "equipment": "TRX",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De costas para a ancoragem, corpo em prancha inclinada; desce como numa flexão.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_ant",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "TRX Y Raise",
+  "group": "Funcional",
+  "equipment": "TRX",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Inclinado para trás, abre os braços em Y acima da cabeça.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_post",
+    "costas_media"
+   ],
+   "secondary": [
+    "trapezio_sup",
+    "manguito"
+   ]
+  }
+ },
+ {
+  "name": "TRX Biceps Curl",
+  "group": "Funcional",
+  "equipment": "TRX",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Cotovelos parados na altura dos ombros; as mãos vêm até a testa.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "braquial",
+    "antebraco"
+   ]
+  }
+ },
+ {
+  "name": "TRX Triceps Extension",
+  "group": "Funcional",
+  "equipment": "TRX",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "De costas para a ancoragem, braços acima da cabeça; dobra e estica só o cotovelo.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "abdomen",
+    "delt_ant"
+   ]
+  }
+ },
+ {
+  "name": "TRX Pike",
+  "group": "Funcional",
+  "equipment": "TRX",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Prancha com os pés nas alças; sobe o quadril em V.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "delt_ant",
+    "posterior",
+    "peito"
+   ]
+  }
+ },
+ {
+  "name": "TRX Hamstring Curl",
+  "group": "Funcional",
+  "equipment": "TRX",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Deitado, calcanhares nas alças, quadril no alto; puxa os calcanhares até o glúteo.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "posterior"
+   ],
+   "secondary": [
+    "gluteo",
+    "lombar"
+   ]
+  }
+ },
+ {
+  "name": "Medicine Ball Chest Pass",
+  "group": "Funcional",
+  "equipment": "Medicine Ball",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Bola no peito, arremessa à frente com força (parede ou parceiro).",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_ant"
+   ]
+  }
+ },
+ {
+  "name": "Medicine Ball Rotational Throw",
+  "group": "Funcional",
+  "equipment": "Medicine Ball",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "De lado para a parede; a bola sai do quadril e é lançada girando o tronco.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "gluteo",
+    "delt_ant",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Medicine Ball Overhead Throw",
+  "group": "Funcional",
+  "equipment": "Medicine Ball",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Bola atrás da cabeça, arremessa à frente (parede ou chão).",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "dorsal",
+    "abdomen"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_ant"
+   ]
+  }
+ },
+ {
+  "name": "Medicine Ball Woodchop",
+  "group": "Funcional",
+  "equipment": "Medicine Ball",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "A bola desce na diagonal, do alto de um lado até o joelho do outro.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos"
+   ],
+   "secondary": [
+    "abdomen",
+    "delt_ant",
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Medicine Ball Squat to Press",
+  "group": "Funcional",
+  "equipment": "Medicine Ball",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Agacha com a bola no peito e, ao subir, empurra a bola acima da cabeça.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "delt_ant"
+   ],
+   "secondary": [
+    "gluteo",
+    "triceps"
+   ]
+  }
+ },
+ {
+  "name": "Medicine Ball Lunge with Twist",
+  "group": "Funcional",
+  "equipment": "Medicine Ball",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Passada à frente; embaixo, gira levando a bola para o lado da perna da frente.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "obliquos"
+   ],
+   "secondary": [
+    "gluteo",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Bodyweight Squat",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Agachamento livre, braços à frente para equilibrar.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "adutores",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Walking Lunges",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Passadas à frente andando, alternando as pernas.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "posterior",
+    "gluteo_medio"
+   ]
+  }
+ },
+ {
+  "name": "Inchworm",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Em pé, desce as mãos ao chão e caminha com elas até a prancha; volta andando.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen",
+    "posterior"
+   ],
+   "secondary": [
+    "delt_ant",
+    "triceps"
+   ]
+  }
+ },
+ {
+  "name": "Squat Thrust",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos no chão; joga os pés para trás até a prancha e volta para o agachamento.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "abdomen"
+   ],
+   "secondary": [
+    "delt_ant",
+    "gluteo"
+   ]
+  }
+ },
+ {
+  "name": "Hollow Body Hold",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Deitado, lombar colada no chão; ombros e pernas suspensos, braços acima da cabeça.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "obliquos"
+   ]
+  }
+ },
+ {
+  "name": "Spider-Man Push Up",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Flexão levando o joelho em direção ao cotovelo do mesmo lado na descida; alterna.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "peito",
+    "obliquos"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_ant",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Plank Jacks",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Prancha alta, abre e fecha as pernas com saltinhos.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "gluteo_medio",
+    "delt_ant",
+    "adutores"
+   ]
+  }
+ },
+ {
+  "name": "High Knees",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Corrida no lugar subindo os joelhos até a altura do quadril.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "abdomen"
+   ],
+   "secondary": [
+    "gastrocnemio"
+   ]
+  }
+ },
+ {
+  "name": "Butt Kicks",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Corrida no lugar levando o calcanhar ao glúteo.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "posterior"
+   ],
+   "secondary": [
+    "gastrocnemio",
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Tuck Jump",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Salto vertical puxando os joelhos ao peito.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "abdomen",
+    "gastrocnemio"
+   ]
+  }
+ },
+ {
+  "name": "Broad Jump",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Salto horizontal o mais longe possível, com os dois pés.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "quadriceps"
+   ],
+   "secondary": [
+    "posterior",
+    "gastrocnemio"
+   ]
+  }
+ },
+ {
+  "name": "Split Jump",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Afundo com salto, trocando as pernas no ar.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "gastrocnemio",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Lateral Bound",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": true,
+  "blocks": [],
+  "notes": "Salto longo para o lado, caindo e equilibrando numa perna só.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gluteo",
+    "gluteo_medio"
+   ],
+   "secondary": [
+    "quadriceps",
+    "adutores"
+   ]
+  }
+ },
+ {
+  "name": "Pogo Jumps",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Saltinhos rápidos só com o tornozelo, pernas quase esticadas.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "gastrocnemio",
+    "soleo"
+   ],
+   "secondary": [
+    "quadriceps"
+   ]
+  }
+ },
+ {
+  "name": "Lateral Box Jump",
+  "group": "Funcional",
+  "equipment": "Caixa",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Salto lateral para cima da caixa, com os dois pés.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "gluteo_medio",
+    "gastrocnemio"
+   ]
+  }
+ },
+ {
+  "name": "Plyo Push Up",
+  "group": "Funcional",
+  "equipment": "Peso Corporal",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Flexão explosiva: as mãos saem do chão na subida.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "peito",
+    "triceps"
+   ],
+   "secondary": [
+    "delt_ant",
+    "abdomen"
+   ]
+  }
+ },
+ {
+  "name": "Depth Jump",
+  "group": "Funcional",
+  "equipment": "Caixa",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Desce de uma caixa baixa e, ao tocar o chão, salta para cima na hora.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "quadriceps",
+    "gluteo"
+   ],
+   "secondary": [
+    "gastrocnemio",
+    "posterior"
+   ]
+  }
+ },
+ {
+  "name": "Battle Rope Slams",
+  "group": "Funcional",
+  "equipment": "Corda Naval",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Sobe as duas cordas acima da cabeça e bate no chão com força.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_ant",
+    "dorsal"
+   ],
+   "secondary": [
+    "abdomen",
+    "quadriceps",
+    "antebraco"
+   ]
+  }
+ },
+ {
+  "name": "Battle Rope Side to Side",
+  "group": "Funcional",
+  "equipment": "Corda Naval",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Mãos juntas, leva as cordas de um lado para o outro em arco.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "obliquos",
+    "delt_ant"
+   ],
+   "secondary": [
+    "abdomen",
+    "antebraco"
+   ]
+  }
+ },
+ {
+  "name": "Battle Rope Jumping Jacks",
+  "group": "Funcional",
+  "equipment": "Corda Naval",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Polichinelo segurando as cordas: braços abrem para os lados.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_lat",
+    "gluteo_medio"
+   ],
+   "secondary": [
+    "delt_ant",
+    "gastrocnemio",
+    "antebraco"
+   ]
+  }
+ },
+ {
+  "name": "Battle Rope Alternating Waves",
+  "group": "Funcional",
+  "equipment": "Corda Naval",
+  "pattern": "Funcional",
+  "unilateral": false,
+  "blocks": [],
+  "notes": "Semi-agachado, ondas alternando os braços.",
+  "vetoed": false,
+  "muscles": {
+   "primary": [
+    "delt_ant",
+    "delt_lat"
+   ],
+   "secondary": [
+    "abdomen",
+    "antebraco"
    ]
   }
  }

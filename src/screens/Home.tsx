@@ -1,12 +1,12 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { Icon } from "../components/Icon";
-import { PageHead, Ring, Section, Sheet, Sparkline, fmtDelta, toast, toastError } from "../components/ui";
+import { AsyncButton, PageHead, Ring, Section, Sheet, Sparkline, fmtDelta, toast, toastError } from "../components/ui";
 import { ExThumb } from "../components/ExThumb";
 import { BodyFigure } from "../components/BodyFigure";
 import { PulseLine, PulseMark } from "../components/Pulse";
 import { doneSetsByExercise, muscleHeat, topMuscles } from "../lib/heat";
-import { activeSession, dayColor, startFreestyle, startSession } from "../db";
+import { activeSession, dayColor, db, deleteSession, setSetting, startFreestyle, type Session, type SetEntry } from "../db";
 import { useActivePlan, useLibrary, useMeasures, useNow, useRestrictions, useSettings, useToday, useTrainingData } from "../hooks";
 import { weekStreak, weeklyStats } from "../lib/analytics";
 import { change } from "../lib/body";
@@ -27,13 +27,15 @@ import {
   weekdayPt,
 } from "../lib/calendar";
 import { fmtClock, fmtDuration, fmtVolume, volume } from "../lib/metrics";
-import { estimateMinutes, fmtKg, fmtMinutes, prescribe, restrictionFor, summarize } from "../lib/prescription";
+import { estimateMinutes, fmtKg, prescribe, restrictionFor, summarize } from "../lib/prescription";
 import { go, href } from "../router";
 import { SyncBanner } from "./Pulso";
-import { copyPlanInstructions } from "./Settings";
-import { missedDays, painAlerts, weekReview, type WeekReview } from "../lib/insights";
+import { copyPlanInstructions } from "../planText";
+import { duplicateSession, missedDays, painAlerts, weekReview, type WeekReview } from "../lib/insights";
 import { SkipPicker } from "../components/SkipPicker";
 import { MUSCLES } from "../lib/muscles";
+import { keyExercises, staleDay } from "../lib/fit";
+import { needsLightWeek } from "../lib/progress";
 import type { Plan } from "../lib/plan";
 
 import { tr } from "../i18n";
@@ -106,8 +108,8 @@ export function Home() {
     try {
       if (active) return go("treino");
       if (!stored || !day) return;
-      await startSession(stored, day, week || 1, today, restrictions);
-      go("treino");
+      // Atmosfera: antes, a pergunta de como chega ao treino (ela inicia a sessão)
+      go("antes", day.key);
     } catch (e) {
       toastError(e);
     }
@@ -132,7 +134,7 @@ export function Home() {
   const doneHeat = muscleHeat([...doneSetsByExercise(doneSets)].map(([n, k]) => ({ muscles: lib.get(n), sets: k })));
 
   return (
-    <div className="screen">
+    <div className="screen" style={{ ["--day" as string]: doneSession?.color ?? color }}>
       <PageHead
         eyebrow={<span style={{ textTransform: "capitalize" }}>{fmtLong(today)}</span>}
         title={settings.name ? `${greeting()}, ${settings.name}` : greeting()}
@@ -146,11 +148,19 @@ export function Home() {
       {pains.map((pn) => (
         <div key={pn.area} className="alert" style={{ marginTop: 10 }}>
           <Icon name="alert" />
-          <div><b>{tr("Dor em {0}", tr(pn.area))}</b> {tr("em {0} dos últimos {1} treinos (até {2}/10).", pn.times, pn.of, pn.max)} <span className="small muted">{tr("Vale ajustar a carga, trocar o exercício ou avaliar com um profissional.")}</span></div>
+          <div><b>{pn.area === "Outro" ? tr("Dor") : tr("Dor em {0}", tr(pn.area))}</b> {pn.times > 1 ? tr("em {0} dos últimos {1} treinos (até {2}/10).", pn.times, pn.of, pn.max) : tr("{0}/10 num dos últimos treinos.", pn.max)} <span className="small muted">{tr("Vale ajustar a carga, trocar o exercício ou avaliar com um profissional.")}</span></div>
         </div>
       ))}
 
+      <DuplicateCard sessions={data.sessions.filter((x) => x.date >= addDays(today, -21))} sets={data.sets} />
+
       {plan && <MissedCard plan={plan} days={missedDays(plan, today, trained, skipped)} />}
+
+      {!active && <MorningCard sessions={data.sessions} today={today} />}
+
+      {plan && !active && !(settings.lightUntil && today <= settings.lightUntil) && !isDeload(plan, week) && !isDeload(plan, week + 1) && needsLightWeek(data.sessions, data.sets, today) && <LightCard today={today} />}
+
+      {plan && !active && <StaleCard plan={plan} today={today} data={data} trainedToday={!!doneSession} />}
 
       {review && <WeekReviewCard r={review} onClose={() => { try { localStorage.setItem(REVIEW_KEY, review.from); } catch { /* sem armazenamento */ } setReviewSeen(review.from); }} />}
 
@@ -241,9 +251,10 @@ export function Home() {
             ) : (
               <div className="small muted" style={{ marginTop: 14 }}>{tr("Dia sem exercícios — monte em Treinos ou adicione durante o treino.")}</div>
             )}
-            <div className="row small muted" style={{ gap: 14, marginTop: 12 }}>
-              <span className="row" style={{ gap: 4 }}><Icon name="timer" size={15} /> ~{fmtMinutes(estimateMinutes(plan, day, week || 1, (n) => !!restrictionFor(restrictions, n, today)))}</span>
-              <span className="row" style={{ gap: 4 }}><Icon name="dumbbell" size={15} /> {day.exercises.length} {tr("exercícios")}</span>
+            <div className="atmos-stats">
+              <div><b className="num">{day.exercises.filter((e) => (e.block ?? "main") === "main").length}</b><span>{tr("exercícios")}</span></div>
+              <div><b className="num">{estimateMinutes(plan, day, week || 1, (n) => !!restrictionFor(restrictions, n, today))}<i>min</i></b><span>{tr("previsto")}</span></div>
+              {status === "live" && <div><b className="num">{week}<i>/{plan.block.weeks}</i></b><span>{tr("semana")}</span></div>}
             </div>
             {main && mainP && (
               <div className="small" style={{ marginTop: 8 }}>
@@ -295,7 +306,7 @@ export function Home() {
       </Sheet>
 
       {/* semana como batimento: um pico em cada dia treinado */}
-      <Section title={tr("Esta semana")} action={<a href={href("progresso")}>{tr("Calendário")}</a>} />
+      <Section title={tr("Esta semana")} action={<a href={href("progresso", "calendario")}>{tr("Calendário")}</a>} />
       <div className="card week-pulse">
         <div className="wp-line">
           <PulseLine height={48} strokeWidth={2.4} beats={weekDays.map((d, i) => (trained.has(d) ? (i + 0.5) / 7 : -1)).filter((x) => x >= 0)} />
@@ -324,6 +335,8 @@ export function Home() {
           })}
         </div>
       </div>
+
+      {plan && status === "live" && <CycleCard plan={plan} week={week} />}
 
       {plan && isDeload(plan, week) && status === "live" && (
         <div className="alert" style={{ marginTop: 12 }}><Icon name="bolt" /><div><b>{tr("Semana de deload.")}</b> {tr("Metade das séries, mesma carga, 3–4 reps antes da falha.")}</div></div>
@@ -359,7 +372,7 @@ export function Home() {
 
       {/* semana + peso */}
       <div className="grid-2" style={{ marginTop: 12 }}>
-        <a className="card tap" href={href("progresso")}>
+        <a className="card tap" href={href("progresso", "calendario")}>
           <div className="row" style={{ gap: 12 }}>
             <Ring value={thisWeek.sessions} max={target} label={<span className="num">{thisWeek.sessions}/{target}</span>} size={58} />
             <div className="small" style={{ minWidth: 0 }}>
@@ -385,8 +398,29 @@ function ActiveClock({ startedAt, name }: { startedAt: number; name: string }) {
   return <div className="small muted"><span className="num">{fmtClock(now - startedAt)}</span> · {name}</div>;
 }
 
+/** Ciclo (Pulse 2, item 4): semana N de M, objetivo e a faixa das semanas com o deload marcado. */
+function CycleCard({ plan, week }: { plan: Plan; week: number }) {
+  const { weeks, deloadWeeks, goal, name } = plan.block;
+  const left = weeks - week;
+  const deload = deloadWeeks.find((w) => w >= week);
+  return (
+    <div className="card cycle" style={{ marginTop: 12 }}>
+      <div className="small muted ellipsis">{tr("Ciclo · semana {0} de {1}", week, weeks)} · {name}</div>
+      <div className="cycle-goal">{goal?.trim() || <span className="muted">{tr("Ciclo sem objetivo. O próximo, montado com o Claude, traz um.")}</span>}</div>
+      <div className="cycle-weeks" role="img" aria-label={tr("Ciclo · semana {0} de {1}", week, weeks)}>
+        {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => (
+          <i key={w} className={`${w < week ? "past" : w === week ? "now" : ""}${deloadWeeks.includes(w) ? " dl" : ""}`}>{deloadWeeks.includes(w) ? "D" : ""}</i>
+        ))}
+      </div>
+      <div className="tiny muted">{left > 1 ? tr("Faltam {0} semanas", left) : left === 1 ? tr("Falta 1 semana") : tr("Última semana do ciclo")}{deload && deload !== week ? ` · ${tr("deload na semana {0}", deload)}` : ""}</div>
+    </div>
+  );
+}
+
 /** Fim de bloco: analisar o bloco com o Claude → pedir o próximo (com as cargas) → importar o arquivo. */
 function BlockEnd({ plan, today, ended }: { plan: Plan; today: string; ended: boolean }) {
+  // revisão do fim do ciclo já gravada pelo Claude (gravar_analise com "block")
+  const review = useLiveQuery(() => db.analyses.filter((a) => a.block === plan.block.id).last(), [plan.block.id]);
   const end = weekRange(plan, plan.block.weeks).end;
   const nextMonday = addDays(mondayOf(end), 7);
   const start = nextMonday > today ? nextMonday : addDays(mondayOf(today), 7);
@@ -396,11 +430,19 @@ function BlockEnd({ plan, today, ended }: { plan: Plan; today: string; ended: bo
       <div><div className="eyebrow" style={{ color: "var(--violet)" }}>{ended ? tr("Bloco encerrado") : tr("Última semana do bloco")}</div><div className="title-md">{ended ? tr("{0} acabou em {1}", plan.block.name, fmtShort(end)) : tr("{0} termina em {1}", plan.block.name, fmtShort(end))}</div></div>
       <div className="small muted">{tr("Três passos para o próximo bloco começar em")} {fmtShort(start)}:</div>
       <div className="group">
-        <a className="item" href={href("claude", "bloco")}>
-          <span className="step-n">1</span>
-          <div className="grow"><div className="t">{tr("Analisar o bloco com o Claude")}</div><div className="s">{tr("Manda o relatório do bloco inteiro e guarda a resposta")}</div></div>
-          <Icon name="chevron" size={16} />
-        </a>
+        {review ? (
+          <a className="item" href={href("claude", review.id)}>
+            <span className="step-n"><Icon name="check" size={14} stroke={3} /></span>
+            <div className="grow"><div className="t">{tr("Revisão do ciclo pronta")}</div><div className="s">{review.title}</div></div>
+            <Icon name="chevron" size={16} />
+          </a>
+        ) : (
+          <a className="item" href={href("claude", "bloco")}>
+            <span className="step-n">1</span>
+            <div className="grow"><div className="t">{tr("Pedir a revisão do ciclo ao Claude")}</div><div className="s">{tr("Manda o relatório do ciclo inteiro; o Claude compara com o objetivo e grava a revisão aqui")}</div></div>
+            <Icon name="chevron" size={16} />
+          </a>
+        )}
         <button className="item" onClick={async () => toast((await copyPlanInstructions(ask)) ? tr("Copiado — cole na mesma conversa do Claude") : tr("Não consegui copiar"))}>
           <span className="step-n">2</span>
           <div className="grow" style={{ textAlign: "left" }}><div className="t">{tr("Pedir o próximo bloco")}</div><div className="s">{tr("Copia formato + biblioteca + suas cargas + o pedido")}</div></div>
@@ -420,6 +462,87 @@ const REVIEW_KEY = "pulso.weekReview";
 
 /** Resumo da semana passada (aparece de segunda a quarta até fechar). */
 /** Dia de treino que passou sem registro: "Treinou?" — sim leva a lançar o treino; não pede o motivo. Um dia por vez. */
+/** Treino do plano que ficou para trás: fazer hoje, ou levar os principais dele ao começar outro (`CheckIn`). */
+const STALE_KEY = "pulso.staleHide";
+function StaleCard({ plan, today, data, trainedToday }: { plan: Plan; today: string; data: { sessions: Session[]; sets: SetEntry[] }; trainedToday: boolean }) {
+  const [hide, setHide] = useState(() => { try { return localStorage.getItem(STALE_KEY) ?? ""; } catch { return ""; } });
+  const s = staleDay(plan, today, data.sessions, data.sets);
+  if (!s || today <= hide || scheduledDay(plan, today)?.key === s.day.key) return null;
+  const next = Array.from({ length: 14 }, (_, i) => addDays(today, i + 1)).find((d) => scheduledDay(plan, d)?.key === s.day.key);
+  const later = () => { const until = addDays(today, 6); setHide(until); try { localStorage.setItem(STALE_KEY, until); } catch { /* sem armazenamento */ } };
+  return (
+    <div className="card" style={{ marginTop: 10 }}>
+      <div className="eyebrow">{tr("Ficou para trás")}</div>
+      <div className="bold">{tr("O treino {0} está há {1} dias sem fazer", s.day.key, s.days)}</div>
+      <div className="small muted">{next ? tr("Próximo no plano: {0}.", fmtLong(next)) + " " : ""}{tr("Se não der, leve {0} ao começar outro treino.", keyExercises(s.day).map((e) => e.name).join(tr(" e ")))}</div>
+      <div className="row" style={{ gap: 8, marginTop: 10 }}>
+        {!trainedToday && <a className="btn sm primary" href={href("antes", s.day.key)}>{tr("Fazer hoje")}</a>}
+        <button className="btn sm" onClick={later}>{tr("Agora não")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Manhã seguinte a um treino com dor: voltou ao normal? (regra do plano; um toque) */
+function MorningCard({ sessions, today }: { sessions: Session[]; today: string }) {
+  const s = sessions.at(-1);
+  const pains = (s?.pains ?? []).filter((p) => p.intensity > 0);
+  if (!s || s.painAfter || !pains.length || s.date >= today || s.date < addDays(today, -3)) return null;
+  const say = (painAfter: NonNullable<Session["painAfter"]>) => db.sessions.update(s.id, { painAfter })
+    .then(() => toast(painAfter === "ok" ? tr("Anotado: voltou ao normal") : tr("Anotado: por 7 dias, o que carrega essa região vai mais leve")), toastError);
+  return (
+    <div className="card" style={{ marginTop: 10 }}>
+      <div className="eyebrow">{tr("Dor do treino {0}, {1}", s.dayKey, fmtShort(s.date))}</div>
+      <div className="bold">{tr("Voltou ao normal?")}</div>
+      <div className="small muted">{[...new Set(pains.map((p) => p.area))].map((a) => `${tr(a)} ${Math.max(...pains.filter((p) => p.area === a).map((p) => p.intensity))}/10`).join(" · ")}</div>
+      <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
+        <button className="btn sm primary" onClick={() => say("ok")}>{tr("Voltou")}</button>
+        <button className="btn sm" onClick={() => say("same")}>{tr("Ainda dói")}</button>
+        <button className="btn sm" onClick={() => say("worse")}>{tr("Piorou")}</button>
+      </div>
+    </div>
+  );
+}
+
+const LIGHT_KEY = "pulso.lightHide";
+/** Gatilho de deload do plano: o app propõe, a pessoa decide. Aceitou → 7 dias com o treinador no modo leve. */
+function LightCard({ today }: { today: string }) {
+  const [hide, setHide] = useState(() => { try { return localStorage.getItem(LIGHT_KEY) ?? ""; } catch { return ""; } });
+  if (today <= hide) return null;
+  const until = addDays(today, 6);
+  const later = () => { setHide(until); try { localStorage.setItem(LIGHT_KEY, until); } catch { /* sem armazenamento */ } };
+  return (
+    <div className="card" style={{ marginTop: 10 }}>
+      <div className="eyebrow">{tr("Sinais de cansaço")}</div>
+      <div className="bold">{tr("Que tal uma semana leve?")}</div>
+      <div className="small muted">{tr("A carga caiu nos 2 últimos treinos, com sono ruim e pouca disposição. É o gatilho de deload. O plano não muda: por 7 dias o treinador propõe menos séries e carga menor.")}</div>
+      <div className="row" style={{ gap: 8, marginTop: 10 }}>
+        <AsyncButton className="btn sm primary" busyLabel="…" onClick={() => setSetting("lightUntil", until)}>{tr("Fazer semana leve")}</AsyncButton>
+        <button className="btn sm" onClick={later}>{tr("Agora não")}</button>
+      </div>
+    </div>
+  );
+}
+
+const DUP_KEY = "pulso.dupOk";
+function DuplicateCard({ sessions, sets }: { sessions: Session[]; sets: SetEntry[] }) {
+  const [ok, setOk] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DUP_KEY) ?? "[]"); } catch { return []; } });
+  const dup = duplicateSession(sessions, sets, new Set(ok));
+  if (!dup) return null;
+  const keepBoth = () => { const next = [...ok, dup.key].slice(-20); setOk(next); try { localStorage.setItem(DUP_KEY, JSON.stringify(next)); } catch { /* sem armazenamento */ } };
+  return (
+    <div className="card" style={{ marginTop: 10 }}>
+      <div className="eyebrow">{tr("Treino repetido?")}</div>
+      <div className="bold">{dup.keep.dayKey} {dup.keep.dayName} · {fmtLong(dup.keep.date)}</div>
+      <div className="small muted">{tr("Há dois registros neste dia: um com {0} séries e outro com {1}. Isso acontece quando dois celulares enviam o mesmo treino.", dup.keepSets, dup.extraSets)}</div>
+      <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
+        <button className="btn sm primary" onClick={() => deleteSession(dup.extra.id).then(() => toast(tr("Apagado. Fica 3 dias na lixeira, em Ajustes → Seus dados")), toastError)}>{tr("Apagar o de {0} séries", dup.extraSets)}</button>
+        <button className="btn sm" onClick={keepBoth}>{tr("São dois treinos")}</button>
+      </div>
+    </div>
+  );
+}
+
 function MissedCard({ plan, days }: { plan: Plan; days: string[] }) {
   const [no, setNo] = useState<string | null>(null);
   const date = days[0];
@@ -468,7 +591,7 @@ function WeekReviewCard({ r, onClose }: { r: WeekReview; onClose: () => void }) 
           ))}
         </div>
       )}
-      <a className="btn sm block" href={href("progresso", "analises")}>{tr("Ver no Progresso")}</a>
+      <a className="btn sm block" href={href("progresso", "evolucao")}>{tr("Ver no Progresso")}</a>
     </div>
   );
 }

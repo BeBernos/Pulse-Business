@@ -1,6 +1,6 @@
-/** Cardio com métricas: o que se registra em cada aparelho (esteira, bicicleta, escada). */
+/** Cardio com métricas: o que se registra em cada aparelho (esteira, bicicleta, escada) e ao ar livre. */
 
-export type CardioMachine = "treadmill" | "bike" | "stairs";
+export type CardioMachine = "treadmill" | "bike" | "stairs" | "outdoor";
 
 export type CardioMetric = "min" | "km" | "kmh" | "incline" | "rpm" | "level" | "floors" | "bpm" | "kcal";
 
@@ -23,14 +23,16 @@ export const MACHINE_METRICS: Record<CardioMachine, CardioMetric[]> = {
   treadmill: ["min", "km", "kmh", "incline", "bpm", "kcal"],
   bike: ["min", "km", "rpm", "level", "bpm", "kcal"],
   stairs: ["min", "floors", "level", "bpm", "kcal"],
+  outdoor: ["min", "km", "kmh", "bpm", "kcal"],
 };
 
-export const MACHINE_LABEL: Record<CardioMachine, string> = { treadmill: "Esteira", bike: "Bicicleta", stairs: "Escada" };
+export const MACHINE_LABEL: Record<CardioMachine, string> = { treadmill: "Esteira", bike: "Bicicleta", stairs: "Escada", outdoor: "Ar livre" };
 
 /** Aparelho pelo nome, quando o exercício não diz (exercício novo vindo de plano). */
 export function guessMachine(name: string): CardioMachine {
   if (/bike|cycle|bicicleta|spinning/i.test(name)) return "bike";
   if (/stair|climb|escada|step/i.test(name)) return "stairs";
+  if (/outdoor|ar livre|na rua|trail/i.test(name)) return "outdoor";
   return "treadmill";
 }
 

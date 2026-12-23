@@ -4,7 +4,7 @@ import { useLibrary, useSettings } from "../hooks";
 import { groupsFor, norm } from "../lib/groups";
 import { BodyFigure } from "./BodyFigure";
 import { Icon } from "./Icon";
-import { MotionFigure } from "./MotionFigure";
+import { ExThumb } from "./ExThumb";
 import { Sheet } from "./ui";
 
 import { tr } from "../i18n";
@@ -17,11 +17,13 @@ export function ExercisePicker({ open, onClose, onPick, multi = false, title = t
   const library = useLibrary();
   const [group, setGroup] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [equip, setEquip] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const dq = useDeferredValue(q);
 
   const close = () => {
     setGroup(null);
+    setEquip(null);
     setQ("");
     setPicked([]);
     onClose();
@@ -34,9 +36,11 @@ export function ExercisePicker({ open, onClose, onPick, multi = false, title = t
 
   const terms = norm(dq).split(/\s+/).filter(Boolean);
   const list = (library ?? []).filter(
-    (e) => !e.vetoed && (!group || e.group === group) && terms.every((t) => norm(`${e.name} ${e.equipment} ${e.pattern} ${tr(e.group)}`).includes(t)),
+    (e) => !e.vetoed && (!group || e.group === group) && (!equip || e.equipment === equip) && terms.every((t) => norm(`${e.name} ${e.equipment} ${e.pattern} ${tr(e.group)}`).includes(t)),
   );
   const browsing = !group && !terms.length;
+  // aparelhos do grupo aberto (Pilates: Colchonete, Reformer…), para filtrar listas longas
+  const equipments = group ? [...new Set((library ?? []).filter((e) => e.group === group).map((e) => e.equipment).filter(Boolean))] : [];
 
   return (
     <Sheet
@@ -53,7 +57,7 @@ export function ExercisePicker({ open, onClose, onPick, multi = false, title = t
       <div className="stack">
         <div className="row">
           {group && (
-            <button className="icon-btn" onClick={() => setGroup(null)} aria-label={tr("Voltar aos grupos")}>
+            <button className="icon-btn" onClick={() => (setGroup(null), setEquip(null))} aria-label={tr("Voltar aos grupos")}>
               <Icon name="back" />
             </button>
           )}
@@ -63,6 +67,11 @@ export function ExercisePicker({ open, onClose, onPick, multi = false, title = t
           <Icon name="search" size={18} />
           <input className="input" type="search" placeholder={tr("Buscar exercício, aparelho…")} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
+        {equipments.length > 1 && (
+          <div className="chips">
+            {equipments.map((e) => <button key={e} className="chip" aria-pressed={equip === e} onClick={() => setEquip(equip === e ? null : e)}>{tr(e)}</button>)}
+          </div>
+        )}
 
         {browsing ? (
           <div className="grid-3">
@@ -86,7 +95,7 @@ export function ExercisePicker({ open, onClose, onPick, multi = false, title = t
                   className="item"
                   onClick={() => (multi ? setPicked((p) => (on ? p.filter((x) => x !== e.name) : [...p, e.name])) : confirm([e.name]))}
                 >
-                  <div className="thumb"><MotionFigure name={e.name} group={e.group} muscles={e.muscles} animate={false} aspect={1} label="" /></div>
+                  <ExThumb name={e.name} size={54} group={e.group} muscles={e.muscles} />
                   <div className="grow">
                     <div className="t">{e.name}</div>
                     <div className="s">{[e.group, e.equipment, e.pattern].filter(Boolean).join(" · ")}</div>

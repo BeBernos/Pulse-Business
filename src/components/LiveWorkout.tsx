@@ -1,16 +1,17 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect } from "react";
-import { activeSession, db } from "../db";
+import { activeSession, db, lastPerformance } from "../db";
 import { useSettings } from "../hooks";
 import { toast } from "./ui";
 import { recordError } from "../lib/feedback";
 import { tr } from "../i18n";
-import { fillSet, focusOf, liveSteps, nextAfter, nextSetOf, type LEx, type LSet } from "../lib/liveNext";
+import { doneSet, fillSet, fillWithLast, focusOf, liveSteps, nextAfter, nextSetOf, type LEx, type LSet } from "../lib/liveNext";
 import { isNative, WorkoutLive, type LiveAction, type LivePayload } from "../lib/native";
 import { fmtClock } from "../lib/metrics";
 import { drawCard, drawIcon, fontsReady } from "../lib/notifArt";
 import { fmtKg, supersetGroups } from "../lib/prescription";
-import { REST_KEY } from "../screens/Workout";
+import { isIOS } from "../push";
+import { REST_KEY } from "../screens/workout/restTimer";
 
 const TAG = "pulse-treino";
 /** Exercício que a tela do treino está mostrando (o treino grava; a notificação segue). */
@@ -38,7 +39,8 @@ async function quickDone(sessionId: string, endsAt?: number) {
   const i = focusOf(session.exercises, sets, read<{ s: string; i: number }>(CUR_KEY)?.s === sessionId ? read<{ i: number }>(CUR_KEY)!.i : null);
   const ns = i >= 0 ? nextSetOf(sets, i) : null;
   if (!ns) return;
-  await db.sets.update(ns.set.id, { done: true, completedAt: Date.now(), ...fillSet(sets, ns.set) });
+  const prev = await lastPerformance(session.exercises[i].name, sessionId);
+  await db.sets.update(ns.set.id, doneSet(sets, ns.set, prev));
   const r = nextAfter(session.exercises, sets, i, ns.set.id);
   if (r.next >= 0) save(CUR_KEY, { s: sessionId, i: r.next });
   const end = endsAt ?? (r.rest > 0 ? Date.now() + r.rest * 1000 : 0);
@@ -138,7 +140,8 @@ export function LiveWorkout() {
   useNativeLive(on, session, sets);
 
   useEffect(() => {
-    if (isNative()) return;
+    // iPhone: sem botões, imagem nem vibração, e o app congela com a tela apagada; lá quem avisa é o servidor (`restPush`)
+    if (isNative() || isIOS()) return;
     if (!on || !session || !sets) { clear().catch(() => {}); return; }
     let last = 0;
     let warned = 0;
@@ -162,7 +165,7 @@ export function LiveWorkout() {
       const g = i >= 0 ? groups[i] : null;
       const label = g ? `${g.letter}${g.members.indexOf(i) + 1} ` : "";
       const ns = i >= 0 ? nextSetOf(fresh, i) : null;
-      const fill = ns ? fillSet(fresh, ns.set) : null;
+      const fill = ns && ex ? fillWithLast(fresh, ns.set, await lastPerformance(ex.name, session.id)) : null;
       const detail = !ns ? "" : ns.set.mode === "cardio" ? tr("Cardio") : ns.set.kind === "warmup" ? tr("Aquecimento") : `${tr("Série {0} de {1}", ns.n, ns.total)}${fill?.kg != null ? ` · ${fmtKg(fill.kg)} kg` : ""}${fill?.reps != null ? ` × ${fill.reps}` : ""}`;
       const chips = ex ? fresh.filter((x) => x.exOrder === i && x.kind === "work").sort((a, b) => a.setIndex - b.setIndex).map((x) => (x.done ? "on" : x.id === ns?.set.id ? "cur" : "off") as "on" | "cur" | "off") : [];
       const corner = tr("{0}/{1} séries · {2} de treino", doneW, work.length, fmtClock(now - session.startedAt));
@@ -176,7 +179,9 @@ export function LiveWorkout() {
       let title: string, body: string, icon: string, image: string;
       if (resting) {
         const t = fmtClock(left + 999);
-        title = `${t} · ${tr("Descanso")}${g ? ` · Superset ${g.letter}` : ""}`;
+        // hora do fim, não só a contagem: com a tela apagada o Chrome congela o app e a contagem para de andar
+        const until = new Date(rest!.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        title = `${tr("Descanso até {0}", until)} · ${t}${g ? ` · Superset ${g.letter}` : ""}`;
         body = ex ? `${tr("Depois:")} ${label}${ex.name}${detail ? ` — ${detail}` : ""}` : tr("Último exercício feito");
         icon = drawIcon(left / (rest!.total * 1000), t, color);
         image = drawCard({ frac: left / (rest!.total * 1000), center: t, under: tr("descanso"), color, eyebrow: `${tr("A seguir")}${label ? ` · ${label.trim()}` : ""}`, name: ex?.name ?? tr("Tudo feito"), detail, chips, corner });
@@ -197,7 +202,7 @@ export function LiveWorkout() {
         icon,
         image,
         badge: "badge-96.png",
-        timestamp: session.startedAt,
+        timestamp: resting ? rest!.endsAt : session.startedAt,
         silent: !vibrate,
         ...(vibrate ? { renotify: true, vibrate } : {}),
         actions,
