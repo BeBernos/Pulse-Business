@@ -1,6 +1,6 @@
 import { currentAccount } from "../account";
 import { useState } from "react";
-import { BodyFigure } from "../components/BodyFigure";
+import { BodyFigure, FIG_H, FIG_W } from "../components/BodyFigure";
 import { Icon } from "../components/Icon";
 import { AsyncButton, BackHeader, LineChart, PageHead, Section, Segmented, Sheet, Stat, fmtDelta, toast, toastError, toastUndo, useWidth } from "../components/ui";
 import { GestureList } from "../components/GestureList";
@@ -9,23 +9,23 @@ import { useMeasures, useSettings, useToday } from "../hooks";
 import { bmi, bmiLabel, bodyFatLabel, bodyFatSeries, change, compositionSeries, ffmiLabel, METHOD_LABEL, METHOD_NAME, movingAverage, navyBodyFat, rfmBodyFat, waistToHeight, waistToHeightLabel, weeklyRate, type BodyFatInputs, type Composition as Comp, type Sex } from "../lib/body";
 import { addDays, fmtShort } from "../lib/calendar";
 import { fmtKg } from "../lib/prescription";
-import { back, href, replace } from "../router";
+import { back, go, href, replace } from "../router";
 import { PhotoImg, usePhotos } from "./Photos";
 
 import { tr } from "../i18n";
 import { Term } from "../components/Term";
 /** Pontos de medida sobre a figura (coordenadas do viewBox 200×372) e lado da etiqueta. */
 const SPOTS: { type: MeasureType; y: number; x1: number; x2: number; side: "left" | "right" }[] = [
-  { type: "pescoco", y: 53, x1: 92, x2: 108, side: "right" },
-  { type: "ombros", y: 80, x1: 50, x2: 150, side: "left" },
-  { type: "peito", y: 97, x1: 69, x2: 131, side: "right" },
-  { type: "braco", y: 120, x1: 51, x2: 64, side: "left" },
-  { type: "cintura", y: 148, x1: 72, x2: 128, side: "right" },
-  { type: "antebraco", y: 162, x1: 44, x2: 56, side: "left" },
-  { type: "abdomen", y: 166, x1: 72, x2: 128, side: "right" },
-  { type: "quadril", y: 192, x1: 68, x2: 132, side: "left" },
-  { type: "coxa", y: 214, x1: 108, x2: 128, side: "right" },
-  { type: "panturrilha", y: 298, x1: 112, x2: 126, side: "right" },
+  { type: "pescoco", y: 134, x1: 163, x2: 231, side: "right" },
+  { type: "ombros", y: 198, x1: 61, x2: 333, side: "left" },
+  { type: "peito", y: 241, x1: 93, x2: 301, side: "right" },
+  { type: "braco", y: 289, x1: 59, x2: 98, side: "left" },
+  { type: "cintura", y: 359, x1: 120, x2: 274, side: "right" },
+  { type: "antebraco", y: 397, x1: 44, x2: 94, side: "left" },
+  { type: "abdomen", y: 408, x1: 117, x2: 276, side: "right" },
+  { type: "quadril", y: 472, x1: 104, x2: 290, side: "left" },
+  { type: "coxa", y: 569, x1: 200, x2: 294, side: "right" },
+  { type: "panturrilha", y: 757, x1: 213, x2: 277, side: "right" },
 ];
 
 const RANGES = [
@@ -39,11 +39,12 @@ export function Body({ add }: { add?: MeasureType } = {}) {
   const today = useToday();
   const settings = useSettings();
   const all = useMeasures();
+  const c = useComposition();
   const [range, setRange] = useState("90");
   // atalho do ícone ("Registrar peso") abre direto a folha de registrar
   const [adding, setAdding] = useState<MeasureType | null>(add ?? null);
   const [wrapRef, cw] = useWidth<HTMLDivElement>(326);
-  if (!all || !settings) return <div className="screen" />;
+  if (!all || !settings || !c) return <div className="screen" />;
 
   const of = (t: MeasureType) => all.filter((m) => m.type === t);
   const weights = of("peso");
@@ -54,75 +55,60 @@ export function Body({ add }: { add?: MeasureType } = {}) {
   const week7 = recent.length >= 2 ? { avg: Math.round((recent.reduce((a, w) => a + w.value, 0) / recent.length) * 10) / 10, n: recent.length } : null;
   const avg = movingAverage(shown);
   const goal = settings.goalWeight;
-  const imc = last && settings.heightCm ? bmi(last.value, settings.heightCm) : null;
   const rate = weeklyRate(weights.filter((w) => w.date >= addDays(today, -28)));
-  const sex: Sex = settings.sex ?? "m";
-  const inputs: BodyFatInputs = { bodyFat: of("gordura"), waist: of("cintura"), neck: of("pescoco"), hip: of("quadril") };
-  const series = compositionSeries(weights, settings.heightCm, inputs, sex);
-  const comp = series.at(-1);
-  const bfs = bodyFatSeries(settings.heightCm, sex, inputs);
+  const { comp, sex } = c.props;
   // etiquetas com largura fixa dos dois lados; o boneco no meio; as linhas terminam na borda da etiqueta
   const GAP = 6;
-  const W = Math.max(110, Math.min(150, cw - 2 * 96));
+  const W = Math.max(110, Math.min(150, cw - 2 * 102));
   const tagW = Math.max(78, Math.floor((cw - W) / 2) - GAP);
   const figLeft = (cw - W) / 2;
-  const k = W / 200;
+  const k = W / FIG_W;
   // etiquetas: por lado, em ordem de altura, com no mínimo 30 px entre elas (empurra para baixo)
   const labelY = new Map<MeasureType, number>();
   for (const side of ["left", "right"] as const) {
     let prev = -Infinity;
     for (const sp of SPOTS.filter((x) => x.side === side).sort((a, b) => a.y - b.y)) {
-      const y = Math.max(sp.y * k, prev + 38);
+      const y = Math.max(sp.y * k, prev + 46);
       labelY.set(sp.type, y);
       prev = y;
     }
   }
+  const composition = <Composition {...c.props} onAdd={setAdding} />;
   return (
     <div className="screen">
-      <PageHead title={tr("Corpo")} right={<button className="icon-btn" onClick={() => setAdding("peso")} aria-label={tr("Registrar")}><Icon name="plus" /></button>} />
+      <PageHead title={tr("Corpo")} right={<button className="btn" onClick={() => setAdding("peso")}><Icon name="plus" size={16} /> {tr("Registrar")}</button>} />
 
-      {/* peso */}
-      <div className="hero plain" style={{ padding: 18 }}>
-        <div className="row between" style={{ alignItems: "flex-start" }}>
-          <div>
-            {/* com 2+ pesagens na semana, o número principal é a média de 7 dias (o peso de um dia engana) */}
-            <div className="eyebrow">{week7 ? tr("Média de 7 dias") : tr("Peso atual")}</div>
-            <div className="row" style={{ alignItems: "baseline", gap: 6 }}>
-              <span className="big num">{week7 ? fmtKg(week7.avg) : last ? fmtKg(last.value) : "—"}</span>
-              <span className="muted bold">{tr("kg")}</span>
-            </div>
-            <div className="small muted">{week7 && last ? tr("{0} pesagens · última {1} kg em {2}", week7.n, fmtKg(last.value), fmtShort(last.date)) : last ? tr("em {0}", fmtShort(last.date)) : tr("Nenhum registro ainda")}</div>
-          </div>
-          <button className="btn sm tonal" onClick={() => setAdding("peso")}><Icon name="plus" size={16} /> {tr("Peso")}</button>
-        </div>
-        <div className="grid-3" style={{ marginTop: 14 }}>
-          <MiniStat label={tr("7 dias")} value={fmtDelta(change(weights, 7))} />
-          <MiniStat label={tr("30 dias")} value={fmtDelta(change(weights, 30))} />
-          <MiniStat label={tr("Ritmo/sem")} value={rate != null ? fmtDelta(rate, 2) : "—"} />
-        </div>
-        <div style={{ marginTop: 14 }}><Segmented value={range} options={RANGES} onChange={setRange} /></div>
-        <div style={{ marginTop: 10 }}>
-          <LineChart points={shown.map((w) => ({ x: fmtShort(w.date), y: w.value }))} avg={shown.length >= 3 ? avg.map((a) => a.value) : undefined} unit=" kg" goal={goal} />
-        </div>
-        {shown.length >= 3 && <div className="tiny dim">{tr("Linha branca = média móvel de 7 dias (tira o efeito da oscilação diária).")}</div>}
+      {/* peso: com 2+ pesagens na semana, o número principal é a média de 7 dias (o peso de um dia engana) */}
+      <div className="evo-hero">
+        <div className="kick">{week7 ? tr("Peso, média de 7 dias") : tr("Peso atual")}</div>
+        <a className="big" href={href("corpo", "medida", "peso")}>{week7 ? fmtKg(week7.avg) : last ? fmtKg(last.value) : "—"}<small>{tr("kg")}</small></a>
+        <div className="small muted">{last ? `${tr("Última: {0} kg em {1}", fmtKg(last.value), fmtShort(last.date))}${rate != null ? ` · ${tr("{0} kg por semana", fmtDelta(rate, 2))}` : ""}` : tr("Nenhum registro ainda")}</div>
+      </div>
+      <div className="evo-tiles" style={{ marginTop: 12 }}>
+        <div><b className="num">{fmtDelta(change(weights, 7))}</b><span>{tr("7 dias")}</span></div>
+        <div><b className="num">{fmtDelta(change(weights, 30))}</b><span>{tr("30 dias")}</span></div>
+        <GoalSetter goal={goal} last={last?.value} />
+      </div>
+      <div className="evo-card" style={{ marginTop: 10 }}>
+        <LineChart points={shown.map((w) => ({ x: fmtShort(w.date), y: w.value }))} avg={shown.length >= 3 ? avg.map((a) => a.value) : undefined} unit=" kg" goal={goal} height={130} />
+        <div style={{ marginTop: 10 }}><Segmented value={range} options={RANGES} onChange={setRange} /></div>
       </div>
 
-      <div className="grid-2" style={{ marginTop: 10 }}>
-        <div className="stat card" style={{ cursor: "pointer" }}>
-          <GoalSetter goal={goal} last={last?.value} />
-        </div>
-        <button className="stat card tap" style={{ textAlign: "left" }} onClick={() => setAdding("gordura")}>
-          <div className="v">{comp ? fmtKg(comp.bodyFat) : "—"}<small>%</small></div>
-          <div className="l">{comp ? tr("Gordura · {0}", tr(METHOD_LABEL[comp.source])) : tr("% de gordura")}</div>
-        </button>
-      </div>
-
-      <Composition comp={comp} series={series} heightCm={settings.heightCm} imc={imc} waist={of("cintura").at(-1)?.value} neck={of("pescoco").at(-1)?.value} hip={of("quadril").at(-1)?.value} sex={sex} sexSet={settings.sex != null} onAdd={setAdding} />
+      {comp ? (
+        <a className="evo-card evo-week" style={{ marginTop: 10 }} href={href("corpo", "composicao")}>
+          <span className="evo-top"><b>{tr("Composição corporal")}</b>{comp.source !== "medido" && <span className="muted small">{tr("estimada")}</span>}<Icon name="chevron" size={16} /></span>
+          <span className="body-3">
+            <span><b className="num">{fmtKg(comp.bodyFat)}<small>%</small></b><span>{tr("Gordura")}</span></span>
+            <span><b className="num">{fmtKg(comp.lean)}<small>{tr("kg")}</small></b><span>{tr("Massa magra")}</span></span>
+            <span><b className="num">{fmtKg(comp.ffmi)}<small>{tr("FFMI")}</small></b><span>{tr(ffmiLabel(comp.ffmi, sex))}</span></span>
+          </span>
+        </a>
+      ) : composition}
 
       {/* medidas no corpo */}
-      <Section title={tr("Medidas")} action={<a href={href("corpo", "medida", "cintura")}>{tr("Histórico")}</a>} />
+      <Section title={tr("Medidas")} />
       <div className="card" style={{ padding: "14px 10px" }}>
-        <div ref={wrapRef} className="body-wrap" style={{ height: Math.max(372 * k, ...labelY.values()) + 22, ["--tag-w" as string]: `${tagW}px` }}>
+        <div ref={wrapRef} className="body-wrap" style={{ height: Math.max(FIG_H * k, ...labelY.values()) + 22, ["--tag-w" as string]: `${tagW}px` }}>
           <BodyFigure side="front" width={W}>
             {SPOTS.map((s) => {
               const end = s.side === "left" ? s.x1 : s.x2;
@@ -130,9 +116,9 @@ export function Body({ add }: { add?: MeasureType } = {}) {
               const edge = s.side === "left" ? (tagW - figLeft) / k : (cw - tagW - figLeft) / k;
               return (
                 <g key={s.type} pointerEvents="none">
-                  <line x1={s.x1} x2={s.x2} y1={s.y} y2={s.y} stroke="var(--accent)" strokeWidth="1.8" strokeDasharray="3 2.5" />
-                  <polyline points={`${end},${s.y} ${s.side === "left" ? Math.min(end, 40) - 6 : Math.max(end, 160) + 6},${s.y} ${edge},${ly}`} fill="none" stroke="var(--hairline-2)" strokeWidth="1.2" />
-                  <circle cx={end} cy={s.y} r="3" fill="var(--accent)" />
+                  <line x1={s.x1} x2={s.x2} y1={s.y} y2={s.y} stroke="var(--accent)" strokeWidth="4" strokeDasharray="7 6" />
+                  <polyline points={`${end},${s.y} ${s.side === "left" ? Math.min(end, 60) - 14 : Math.max(end, 335) + 14},${s.y} ${edge},${ly}`} fill="none" stroke="var(--hairline-2)" strokeWidth="2.6" />
+                  <circle cx={end} cy={s.y} r="7" fill="var(--accent)" />
                 </g>
               );
             })}
@@ -145,57 +131,27 @@ export function Body({ add }: { add?: MeasureType } = {}) {
               <button
                 key={s.type}
                 className={`mtag ${v ? "" : "blank"}`}
+                aria-label={v ? `${tr(MEASURE_TYPES[s.type].label)} ${fmtKg(v.value)}` : tr("Registrar {0}", tr(MEASURE_TYPES[s.type].label))}
                 style={{ top: labelY.get(s.type)!, [s.side]: 0 }}
-                onClick={() => setAdding(s.type)}
+                onClick={() => (v ? go("corpo", "medida", s.type) : setAdding(s.type))}
               >
-                <span className="mt-l">{tr(MEASURE_TYPES[s.type].label)}</span>
+                <span className="mt-l">{!v && "+ "}{tr(MEASURE_TYPES[s.type].label)}</span>
                 <span className="mt-v">
-                  {v ? <b>{fmtKg(v.value)}</b> : <Icon name="plus" size={13} />}
+                  {v && <b>{fmtKg(v.value)}</b>}
                   {d != null && d !== 0 && <span style={{ color: d > 0 ? "var(--blue)" : "var(--accent)" }}>{fmtDelta(d)}</span>}
                 </span>
               </button>
             );
           })}
         </div>
-        <div className="tiny dim center">{tr("Toque numa medida para registrar · variação dos últimos 30 dias")}</div>
+        <div className="tiny dim center">{tr("Em cm · variação de 30 dias · toque para ver ou registrar")}</div>
       </div>
 
       <PhotosPreview />
 
-      <Section title={tr("Todas as medidas")} />
-      {/* grade de 2 colunas (antes uma linha alta por medida: a tela ficava comprida demais) */}
-      <div className="mgrid">
-        {(Object.keys(MEASURE_TYPES) as MeasureType[]).map((t) => {
-          // gordura sem % medido: mostra a estimativa pelas medidas com fita
-          const est = t === "gordura" && !of(t).length ? bfs : null;
-          const list = est ?? of(t);
-          const v = list.at(-1);
-          const d = change(list, 30);
-          return (
-            <a key={t} className="card tap mtile" href={href("corpo", "medida", t)}>
-              <div className="tiny muted">{tr(MEASURE_TYPES[t].label)}{est && v ? ` · ${tr("estimado")}` : ""}</div>
-              <div className="mtile-v">{v ? <><span className="num">{fmtKg(v.value)}</span> <small>{MEASURE_TYPES[t].unit}</small></> : <span className="dim">—</span>}</div>
-              <div className="tiny dim">
-                {v ? fmtShort(v.date) : tr("Sem registro")}
-                {d != null && d !== 0 && <span style={{ color: d > 0 ? "var(--blue)" : "var(--accent)", marginLeft: 6 }}>{fmtDelta(d)} {tr("/30d")}</span>}
-              </div>
-            </a>
-          );
-        })}
-      </div>
-
       <Sheet open={adding !== null} onClose={() => setAdding(null)}>
         {adding && <AddMeasure type={adding} today={today} last={of(adding).at(-1)} onDone={() => setAdding(null)} />}
       </Sheet>
-    </div>
-  );
-}
-
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div style={{ background: "rgba(255,255,255,.05)", borderRadius: 14, padding: "10px 12px" }}>
-      <div className="bold num" style={{ fontSize: 17 }}>{value}</div>
-      <div className="tiny muted">{label}</div>
     </div>
   );
 }
@@ -206,10 +162,10 @@ function GoalSetter({ goal, last }: { goal: number | null; last?: number }) {
   const diff = goal && last ? Math.round((goal - last) * 10) / 10 : null;
   return (
     <>
-      <div onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
-        <div className="v">{goal ? fmtKg(goal) : "—"}<small>{goal ? "kg" : ""}</small></div>
-        <div className="l">{goal ? (diff === 0 ? tr("Meta atingida 🎯") : diff == null ? tr("Meta") : tr("Meta · {0} {1} kg", diff > 0 ? tr("ganhar") : tr("perder"), fmtKg(Math.abs(diff)))) : tr("Definir meta de peso")}</div>
-      </div>
+      <button onClick={() => setOpen(true)}>
+        <b className="num">{goal ? fmtKg(goal) : "+"}</b>
+        <span>{!goal ? tr("Meta de peso") : diff === 0 ? tr("Meta atingida") : diff == null ? tr("Meta") : `${tr("Meta")} · ${fmtDelta(diff)}`}</span>
+      </button>
       <Sheet open={open} onClose={() => setOpen(false)}>
         <div className="stack">
           <div className="title-md">{tr("Meta de peso")}</div>
@@ -334,6 +290,38 @@ function BodyFatNote({ est, measured, heightCm }: { est?: { date: string; value:
 
 /* =================== Composição corporal =================== */
 
+function useComposition() {
+  const settings = useSettings();
+  const all = useMeasures();
+  if (!all || !settings) return null;
+  const of = (t: MeasureType) => all.filter((m) => m.type === t);
+  const weights = of("peso");
+  const sex: Sex = settings.sex ?? "m";
+  const inputs: BodyFatInputs = { bodyFat: of("gordura"), waist: of("cintura"), neck: of("pescoco"), hip: of("quadril") };
+  const series = compositionSeries(weights, settings.heightCm, inputs, sex);
+  const last = weights.at(-1);
+  return { of, comp: series.at(-1), props: {
+    comp: series.at(-1), series, heightCm: settings.heightCm, imc: last && settings.heightCm ? bmi(last.value, settings.heightCm) : null,
+    waist: of("cintura").at(-1)?.value, neck: of("pescoco").at(-1)?.value, hip: of("quadril").at(-1)?.value, sex, sexSet: settings.sex != null,
+  } };
+}
+
+export function CompositionScreen() {
+  const today = useToday();
+  const c = useComposition();
+  const [adding, setAdding] = useState<MeasureType | null>(null);
+  if (!c) return <div className="screen" />;
+  return (
+    <div className="screen">
+      <BackHeader eyebrow={tr("Corpo")} title={tr("Composição corporal")} onBack={() => back("corpo")} right={<button className="icon-btn" aria-label={tr("Registrar")} onClick={() => setAdding("gordura")}><Icon name="plus" /></button>} />
+      <Composition {...c.props} onAdd={setAdding} />
+      <Sheet open={adding !== null} onClose={() => setAdding(null)}>
+        {adding && <AddMeasure type={adding} today={today} last={c.of(adding).at(-1)} onDone={() => setAdding(null)} />}
+      </Sheet>
+    </div>
+  );
+}
+
 function Composition({ comp, series, heightCm, imc, waist, neck, hip, sex, sexSet, onAdd }: { comp?: Comp; series: Comp[]; heightCm: number | null; imc: number | null; waist?: number; neck?: number; hip?: number; sex: Sex; sexSet: boolean; onAdd: (t: MeasureType) => void }) {
   const [why, setWhy] = useState(false);
   const whtr = waist && heightCm ? waistToHeight(waist, heightCm) : null;
@@ -344,7 +332,7 @@ function Composition({ comp, series, heightCm, imc, waist, neck, hip, sex, sexSe
     : comp && heightCm && waist && neck ? { name: tr("pela fita (Marinha)"), v: navyBodyFat(heightCm, waist, neck, sex, hip) } : null;
   return (
     <>
-      <Section title={tr("Composição corporal")} action={<button onClick={() => setWhy(true)}>{tr("Como é calculado?")}</button>} />
+      <Section title={comp ? tr("Hoje") : tr("Composição corporal")} action={<button onClick={() => setWhy(true)}>{tr("Como é calculado?")}</button>} />
       {comp ? (
         <div className="card stack" style={{ gap: 14 }}>
           <div className="grid-3">

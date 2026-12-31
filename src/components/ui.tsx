@@ -286,18 +286,18 @@ function LineChartSvg({ points, avg, height = 150, unit = "", goal, w }: { point
       {goal != null && (
         <>
           <line x1={pad.l} x2={w - pad.r} y1={Y(goal)} y2={Y(goal)} stroke="var(--violet)" strokeDasharray="4 4" strokeWidth="1.5" />
-          <text x={pad.l} y={Y(goal) - 5} fill="var(--violet)" fontSize="10">{tr("meta")} {fmtKg(goal)}</text>
+          <text x={pad.l} y={Y(goal) - 5} fill="var(--violet)" fontSize="12">{tr("meta")} {fmtKg(goal)}</text>
         </>
       )}
       <path d={area} fill="url(#lc-fill)" />
       <path d={d} fill="none" stroke="var(--accent)" strokeWidth={avg ? 1.5 : 2.5} strokeOpacity={avg ? 0.55 : 1} strokeLinejoin="round" strokeLinecap="round" />
       {avg && <path d={avg.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")} fill="none" stroke="var(--text)" strokeWidth="2.5" strokeLinejoin="round" />}
       {points.map((p, i) => <circle key={i} cx={X(i)} cy={Y(p.y)} r={i === last ? 4.5 : 2.2} fill={i === last ? "var(--text)" : "var(--accent)"} />)}
-      <text x={X(last)} y={Y(points[last].y) - 9} fill="var(--text)" fontSize="11" fontWeight="700" textAnchor="end">
+      <text x={X(last)} y={Y(points[last].y) - 9} fill="var(--text)" stroke="#15151b" strokeWidth="4" paintOrder="stroke" fontSize="12" fontWeight="700" textAnchor="end">
         {fmtKg(Math.round(points[last].y * 10) / 10)}{unit}
       </text>
-      <text x={pad.l} y={height - 6} fill="var(--text-3)" fontSize="10">{points[0].x}</text>
-      <text x={w - pad.r} y={height - 6} fill="var(--text-3)" fontSize="10" textAnchor="end">{points[last].x}</text>
+      <text x={pad.l} y={height - 6} fill="var(--text-3)" fontSize="12">{points[0].x}</text>
+      <text x={w - pad.r} y={height - 6} fill="var(--text-3)" fontSize="12" textAnchor="end">{points[last].x}</text>
     </svg>
   );
 }
@@ -323,10 +323,10 @@ export function BarChart({ data, height = 130, format = (v: number) => String(Ma
             <rect x={x + bw / 2 - 1.5} y={base - h} width={3} height={h} rx={1.5} fill={last ? "var(--accent)" : "var(--surface-3)"} />
             {d.value > 0 && <circle cx={x + bw / 2} cy={base - h} r={last ? 4.5 : 3.2} fill={last ? "var(--accent)" : "var(--text-3)"} />}
             {(last || data.length <= 8) && d.value > 0 && (
-              <text x={x + bw / 2} y={base - h - 8} fill={last ? "var(--text)" : "var(--text-3)"} fontSize="9.5" fontWeight="700" textAnchor={anchor(i)}>{format(d.value)}</text>
+              <text x={x + bw / 2} y={base - h - 8} fill={last ? "var(--text)" : "var(--text-3)"} fontSize="12" fontWeight="700" textAnchor={anchor(i)}>{format(d.value)}</text>
             )}
             {(i % Math.ceil(data.length / 7) === 0 || last) && (
-              <text x={i === 0 ? x : last ? x + bw : x + bw / 2} y={height - 4} fill="var(--text-3)" fontSize="9.5" textAnchor={anchor(i)}>{d.label}</text>
+              <text x={i === 0 ? x : last ? x + bw : x + bw / 2} y={height - 4} fill="var(--text-3)" fontSize="12" textAnchor={anchor(i)}>{d.label}</text>
             )}
           </g>
         );

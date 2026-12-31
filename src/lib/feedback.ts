@@ -40,7 +40,7 @@ function write<T>(key: string, list: T[]): void {
   } catch {
     /* sem armazenamento: segue sem guardar */
   }
-  window.dispatchEvent(new Event("pulso-feedback"));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("pulso-feedback"));
 }
 
 const route = () => (typeof location !== "undefined" ? location.hash || "#/inicio" : "");
@@ -102,6 +102,11 @@ export function recordError(err: unknown): void {
   // também vai para o servidor (só da própria conta): dá para corrigir antes de alguém precisar contar
   if (typeof location !== "undefined" && typeof fetch === "function")
     fetch("./api/sync/errors", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, route: route(), stack, version: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "" }) }).catch(() => {});
+}
+
+/** O iPhone às vezes derruba a leitura do banco quando o app volta do segundo plano (visto em 25/12); abrir de novo resolve. */
+export function isDbHiccup(err: unknown): boolean {
+  return err instanceof Error && /^(UnknownError|AbortError|InvalidStateError|DatabaseClosedError|TransactionInactiveError)$/.test(err.name);
 }
 
 export function clearFeedback(what: "notes" | "errors"): void {

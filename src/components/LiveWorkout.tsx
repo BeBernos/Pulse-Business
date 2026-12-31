@@ -1,12 +1,10 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect } from "react";
-import { activeSession, db, lastPerformance } from "../db";
+import { db, type Session } from "../db";
+import { activeSession, lastPerformance } from "../sessions";
 import { useSettings } from "../hooks";
-import { toast } from "./ui";
-import { recordError } from "../lib/feedback";
 import { tr } from "../i18n";
-import { doneSet, fillSet, fillWithLast, focusOf, liveSteps, nextAfter, nextSetOf, type LEx, type LSet } from "../lib/liveNext";
-import { isNative, WorkoutLive, type LiveAction, type LivePayload } from "../lib/native";
+import { doneSet, fillWithLast, focusOf, nextAfter, nextSetOf } from "../lib/liveNext";
 import { fmtClock } from "../lib/metrics";
 import { drawCard, drawIcon, fontsReady } from "../lib/notifArt";
 import { fmtKg, supersetGroups } from "../lib/prescription";
@@ -31,8 +29,11 @@ async function clear() {
   for (const n of (await reg?.getNotifications({ tag: TAG })) ?? []) n.close();
 }
 
+/** Meta de reps por série do treinador, para o exercício `i`. */
+const goalsOf = (s: Session, i: number) => s.checkin?.goals?.find((g) => g.name === s.exercises[i].name)?.reps;
+
 /** Série feita pelo botão da notificação: marca a próxima série do exercício da vez e começa o descanso. */
-async function quickDone(sessionId: string, endsAt?: number) {
+async function quickDone(sessionId: string) {
   const session = await db.sessions.get(sessionId);
   if (!session) return;
   const sets = await db.sets.where({ sessionId }).toArray();
@@ -40,89 +41,13 @@ async function quickDone(sessionId: string, endsAt?: number) {
   const ns = i >= 0 ? nextSetOf(sets, i) : null;
   if (!ns) return;
   const prev = await lastPerformance(session.exercises[i].name, sessionId);
-  await db.sets.update(ns.set.id, doneSet(sets, ns.set, prev));
+  const did = doneSet(sets, ns.set, prev, goalsOf(session, i));
+  if (did.reps == null && !ns.set.mode) return; // sem reps não há o que gravar: a tela do treino pede
+  await db.sets.update(ns.set.id, did);
   const r = nextAfter(session.exercises, sets, i, ns.set.id);
   if (r.next >= 0) save(CUR_KEY, { s: sessionId, i: r.next });
-  const end = endsAt ?? (r.rest > 0 ? Date.now() + r.rest * 1000 : 0);
-  save(REST_KEY, end > Date.now() ? { endsAt: end, total: r.rest, label: session.exercises[i].name } : null);
+  save(REST_KEY, r.rest > 0 ? { endsAt: Date.now() + r.rest * 1000, total: r.rest, label: session.exercises[i].name } : null);
   navigator.vibrate?.(30);
-}
-
-/** Textos da notificação nativa para um estado das séries (agora ou depois de N toques em "Série feita"). */
-function describe(exercises: readonly (LEx & { name: string })[], sets: readonly LSet[], preferred: number | null) {
-  const groups = supersetGroups(exercises as never);
-  const i = focusOf(exercises, sets, preferred);
-  const work = sets.filter((x) => x.kind === "work" && !exercises[x.exOrder]?.skipped);
-  const setsDone = work.filter((x) => x.done).length;
-  const ex = i >= 0 ? exercises[i] : null;
-  const g = i >= 0 ? groups[i] : null;
-  const label = g ? `${g.letter}${g.members.indexOf(i) + 1} ` : "";
-  const ns = i >= 0 ? nextSetOf(sets, i) : null;
-  const fill = ns ? fillSet(sets, ns.set) : null;
-  const detail = !ns ? "" : ns.set.mode === "cardio" ? tr("Cardio") : ns.set.kind === "warmup" ? tr("Aquecimento") : `${tr("Série {0} de {1}", ns.n, ns.total)}${fill?.kg != null ? ` · ${fmtKg(fill.kg)} kg` : ""}${fill?.reps != null ? ` × ${fill.reps}` : ""}`;
-  const name = ex ? `${label}${ex.name}` : tr("Tudo feito — finalize o treino");
-  const count = tr("{0}/{1} séries", setsDone, work.length);
-  return {
-    setsDone,
-    canDone: !!ns,
-    title: name,
-    text: detail || count,
-    bigText: detail ? `${detail}\n${count}` : count,
-    restTitle: `${tr("Descanso")}${g ? ` · Superset ${g.letter}` : ""}`,
-    restText: ex ? `${tr("Depois:")} ${name}${detail ? ` — ${detail}` : ""}` : tr("Último exercício feito"),
-  };
-}
-
-let askedPermission = false;
-
-/** App Android: o Android mostra a notificação (cronômetro do sistema, botões e alarmes com a tela apagada). */
-function useNativeLive(on: boolean, session: Awaited<ReturnType<typeof activeSession>>, sets: LSet[] | undefined) {
-  useEffect(() => {
-    if (!isNative()) return;
-    if (!on || !session || !sets) { WorkoutLive.clear().catch(recordError); return; }
-    let sent = "";
-    let failed = false;
-    // erro da parte nativa vai para o Feedback do app/servidor (uma vez por treino, sem repetir a cada segundo)
-    const fail = (e: unknown) => { if (!failed) { failed = true; recordError(e); } };
-    const push = async () => {
-      const fresh = await db.sets.where({ sessionId: session.id }).toArray();
-      const cur = read<{ s: string; i: number }>(CUR_KEY);
-      const pref = cur?.s === session.id ? cur.i : null;
-      const rest = read<Rest>(REST_KEY);
-      const now = describe(session.exercises, fresh, pref);
-      const steps = liveSteps(session.exercises, fresh, pref).map((st) => ({ rest: st.rest, ...describe(session.exercises, st.sets, st.next >= 0 ? st.next : null) }));
-      const p: LivePayload = {
-        startedAt: session.startedAt,
-        // mantém o fim por 1 min: o alarme do Android vibra no fim mesmo com o Pulse aberto
-        endsAt: rest && rest.endsAt > Date.now() - 60_000 ? rest.endsAt : 0,
-        restTotal: rest?.total ?? 0,
-        color: session.color || "#ff3b5c",
-        setsTotal: fresh.filter((x) => x.kind === "work" && !session.exercises[x.exOrder]?.skipped).length,
-        ...now,
-        steps,
-        doneLabel: tr("✓ Série feita"), plusLabel: tr("+15 s"), skipLabel: tr("Pular"), overTitle: tr("Bora!"), warnTitle: tr("Faltam 10 s"),
-      };
-      const key = JSON.stringify(p);
-      if (key !== sent) { sent = key; await WorkoutLive.update(p); }
-    };
-    const onAction = async (a: LiveAction) => {
-      if (a.action === "done") await quickDone(session.id, a.endsAt);
-      else if (a.action === "plus15" || a.action === "skip") {
-        const rest = read<Rest>(REST_KEY);
-        save(REST_KEY, a.endsAt > Date.now() && rest ? { ...rest, endsAt: a.endsAt, total: rest.total + 15 } : null);
-      }
-      window.dispatchEvent(new Event(LIVE_EVENT));
-    };
-    const handle = WorkoutLive.addListener("action", (a) => { onAction(a).then(push).catch(fail); });
-    handle.then(() => WorkoutLive.flush()).catch(fail);
-    if (!askedPermission) { askedPermission = true; WorkoutLive.requestNotifications().then((r) => { if (!r.granted) toast(tr("As notificações do Pulse estão bloqueadas nos ajustes do Android.")); }).catch(fail); }
-    const tick = () => push().catch(fail);
-    // o descanso começa/muda na tela do treino (REST_KEY no aparelho): confere a cada segundo, só envia se mudou
-    const t = window.setInterval(tick, 1000);
-    window.addEventListener(LIVE_EVENT, tick);
-    tick();
-    return () => { window.clearInterval(t); window.removeEventListener(LIVE_EVENT, tick); handle.then((h) => h.remove()).catch(() => {}); };
-  }, [on, session, sets]);
 }
 
 /**
@@ -137,11 +62,10 @@ export function LiveWorkout() {
   const session = useLiveQuery(activeSession, []);
   const sets = useLiveQuery(async () => (session ? db.sets.where({ sessionId: session.id }).toArray() : []), [session?.id]);
   const on = !!session && settings?.liveNotify !== false;
-  useNativeLive(on, session, sets);
 
   useEffect(() => {
     // iPhone: sem botões, imagem nem vibração, e o app congela com a tela apagada; lá quem avisa é o servidor (`restPush`)
-    if (isNative() || isIOS()) return;
+    if (isIOS()) return;
     if (!on || !session || !sets) { clear().catch(() => {}); return; }
     let last = 0;
     let warned = 0;
@@ -165,7 +89,7 @@ export function LiveWorkout() {
       const g = i >= 0 ? groups[i] : null;
       const label = g ? `${g.letter}${g.members.indexOf(i) + 1} ` : "";
       const ns = i >= 0 ? nextSetOf(fresh, i) : null;
-      const fill = ns && ex ? fillWithLast(fresh, ns.set, await lastPerformance(ex.name, session.id)) : null;
+      const fill = ns && ex ? fillWithLast(fresh, ns.set, await lastPerformance(ex.name, session.id), goalsOf(session, i)) : null;
       const detail = !ns ? "" : ns.set.mode === "cardio" ? tr("Cardio") : ns.set.kind === "warmup" ? tr("Aquecimento") : `${tr("Série {0} de {1}", ns.n, ns.total)}${fill?.kg != null ? ` · ${fmtKg(fill.kg)} kg` : ""}${fill?.reps != null ? ` × ${fill.reps}` : ""}`;
       const chips = ex ? fresh.filter((x) => x.exOrder === i && x.kind === "work").sort((a, b) => a.setIndex - b.setIndex).map((x) => (x.done ? "on" : x.id === ns?.set.id ? "cur" : "off") as "on" | "cur" | "off") : [];
       const corner = tr("{0}/{1} séries · {2} de treino", doneW, work.length, fmtClock(now - session.startedAt));

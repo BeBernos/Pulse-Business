@@ -1,7 +1,8 @@
 import { tr } from "../i18n";
-import { addDays, blockStatus, parseDay, scheduledDay, weekOf } from "./calendar";
+import { addDays, parseDay, weekOf } from "./calendar";
 import type { Plan } from "./plan";
 import { estimateMinutes, fmtMinutes } from "./prescription";
+import { upcomingDays, type QueueInput } from "./queue";
 
 export interface ReminderEvent {
   at: number;
@@ -43,14 +44,14 @@ export function buildReminderEvents(p: {
   plan?: Plan;
   today: string;
   now: number;
-  trained: ReadonlySet<string>;
-  skipped: ReadonlySet<string>;
+  /** O que já foi feito e pulado: decide o treino de cada dia (fila). */
+  queue: QueueInput;
   opts: ReminderOpts;
   lastBackupAt: number | null;
   /** Dias com peso registrado (o lembrete de pesagem não toca se já pesou). */
   weighed?: ReadonlySet<string>;
 }): ReminderEvent[] {
-  const { plan, today, now, trained, skipped, opts, lastBackupAt } = p;
+  const { plan, today, now, queue, opts, lastBackupAt } = p;
   const out: ReminderEvent[] = [];
   if (opts.weigh && opts.weighDays?.length) {
     for (let i = 0; i < DAYS; i++) {
@@ -60,17 +61,12 @@ export function buildReminderEvents(p: {
       if (t > now) out.push({ at: t, title: tr("Dia de pesagem"), body: tr("Em jejum, depois do banheiro. Um toque para registrar."), tag: `peso-${date}`, url: "#/corpo/novo/peso" });
     }
   }
-  for (let i = 0; i < DAYS; i++) {
-    const date = addDays(today, i);
-    if (!plan || blockStatus(plan, date) !== "live") continue;
-    const day = scheduledDay(plan, date);
-    if (!day) continue;
-    const done = trained.has(date) || skipped.has(date);
-    if (opts.workout && !done) {
+  for (const { date, day } of plan ? upcomingDays(plan, today, queue, DAYS) : []) {
+    if (opts.workout) {
       const t = at(date, opts.workoutTime);
-      if (t > now) out.push({ at: t, title: tr("Hoje: {0}", `${day.key} · ${day.name}`), body: tr("{0} exercícios · ~{1}. Bora!", day.exercises.filter((e) => (e.block ?? "main") === "main").length, fmtMinutes(estimateMinutes(plan, day, weekOf(plan, date)))), tag: `treino-${date}`, url: "#/inicio" });
+      if (t > now) out.push({ at: t, title: tr("Hoje: {0}", `${day.key} · ${day.name}`), body: tr("{0} exercícios · ~{1}. Bora!", day.exercises.filter((e) => (e.block ?? "main") === "main").length, fmtMinutes(estimateMinutes(plan!, day, weekOf(plan!, date)))), tag: `treino-${date}`, url: "#/inicio" });
     }
-    if (opts.forgot && !done) {
+    if (opts.forgot) {
       const t = at(date, opts.forgotTime);
       if (t > now) out.push({ at: t, title: tr("Treinou hoje?"), body: tr("O {0} ainda não foi registrado. Registre ou marque o motivo.", `${day.key} · ${day.name}`), tag: `esqueci-${date}`, url: `#/progresso/dia/${date}` });
     }

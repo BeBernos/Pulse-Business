@@ -54,6 +54,13 @@ export const STEPS = [
   [`CREATE TABLE IF NOT EXISTS feedback (user_id TEXT NOT NULL, at INTEGER NOT NULL, text TEXT NOT NULL, route TEXT, version TEXT, received_at INTEGER NOT NULL, PRIMARY KEY (user_id, at))`],
   // atalho do iPhone (peso e sono do app Saúde): endereço secreto por pessoa, separado do conector do Claude (só grava, não lê)
   [`CREATE TABLE IF NOT EXISTS atalho_tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL)`],
+  // aparelhos com lembretes (antes no KV, que demora até 1 min para mostrar o que foi gravado: o cron reenviava o mesmo aviso);
+  // cópia semanal: cada versão de cada registro vista por uma cópia (só entra o que mudou desde a anterior)
+  [
+    `CREATE TABLE IF NOT EXISTS push_devices (id TEXT PRIMARY KEY, user_id TEXT, sub TEXT NOT NULL, events TEXT NOT NULL, next_at INTEGER, updated INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS copies (user_id TEXT NOT NULL, t TEXT NOT NULL, k TEXT NOT NULL, u INTEGER NOT NULL, v TEXT, at INTEGER NOT NULL, PRIMARY KEY (user_id, t, k, u))`,
+    `CREATE TABLE IF NOT EXISTS copy_runs (at INTEGER PRIMARY KEY)`,
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

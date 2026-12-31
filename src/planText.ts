@@ -1,5 +1,6 @@
 import { copyText } from "./components/ui";
-import { currentLoads, db } from "./db";
+import { db } from "./db";
+import { currentLoads } from "./sessions";
 import { loadsForPrompt } from "./lib/analytics";
 import { isoDay } from "./lib/calendar";
 import { libraryForPrompt, PROMPT_FOR_CLAUDE } from "./lib/claudePrompt";

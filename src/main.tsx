@@ -1,7 +1,8 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { currentAccount, dbNameFor, deviceLabel, fetchMe, LOCAL_DB, rememberNewOrigin, wasActivated } from "./account";
 import { App } from "./App";
+import { CrashGuard, CrashScreen } from "./components/Crash";
 import { ToastHost } from "./components/ui";
 import { db, ensureSeeded, getSettings, openDb, setSetting } from "./db";
 import { MigrationError, migrateLegacy } from "./migrate";
@@ -9,6 +10,7 @@ import { MigrationFailed, Welcome } from "./screens/Pulso";
 import { markSeenIfNew } from "./components/WhatsNew";
 import { markAuthNeeded, startSync } from "./sync";
 import { setLang } from "./i18n";
+import { recordError } from "./lib/feedback";
 import "./styles.css";
 
 function localLang(): "pt" | "en" {
@@ -33,6 +35,8 @@ async function hasUserData(): Promise<boolean> {
 
 // iPhone ignora user-scalable=no: a pinça é barrada aqui (pedido do Rafael, 18/12)
 document.addEventListener("gesturestart", (e) => e.preventDefault());
+
+const solo = (screen: ReactNode) => <div className="app solo">{screen}<ToastHost /></div>;
 
 async function boot() {
   // idioma antes de qualquer tela (também na de entrar, sem conta): cópia no aparelho, depois o ajuste da pessoa
@@ -95,15 +99,13 @@ async function boot() {
   if (gate || import.meta.env.VITE_DEMO) markSeenIfNew();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      {failed ? (
-        <div className="app solo"><MigrationFailed error={failed} /><ToastHost /></div>
-      ) : gate ? (
-        <div className="app solo"><Welcome /><ToastHost /></div>
-      ) : (
-        <App />
-      )}
+      <CrashGuard wrap={solo}>{failed ? solo(<MigrationFailed error={failed} />) : gate ? solo(<Welcome />) : <App />}</CrashGuard>
     </StrictMode>,
   );
 }
 
-boot();
+// o banco do aparelho não abriu (ou outra falha antes da primeira tela): diz o que houve em vez de ficar em branco
+boot().catch((e) => {
+  recordError(e);
+  createRoot(document.getElementById("root")!).render(solo(<CrashScreen error={e} />));
+});

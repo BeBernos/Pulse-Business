@@ -1,5 +1,6 @@
 import Dexie from "dexie";
-import { BACKUP_FORMAT, db, differsFromLibrary, fromLegacy, LEGACY_BACKUP_FORMAT, LOCAL_SETTINGS, plain, replaceAll, type BackupData, type Exercise, type Photo, type Session, type SetEntry } from "./db";
+import { db, differsFromLibrary, LOCAL_SETTINGS, plain, type Exercise, type Photo, type Session, type SetEntry } from "./db";
+import { BACKUP_FORMAT, fromLegacy, LEGACY_BACKUP_FORMAT, replaceAll, type BackupData } from "./backup";
 
 /**
  * Migração do app antigo ("app-treino", ids numéricos) para o banco do Pulse.

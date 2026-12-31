@@ -26,9 +26,9 @@ export function useSwipeDeck(nav: { current: SwipeNav }) {
     const down = (e: PointerEvent) => {
       eat = false;
       if (busy || e.pointerType === "mouse" || !e.isPrimary) return;
-      // campo já aberto (digitando) e o 3D (arrastar gira a câmera) ficam com o gesto; o número grande parado não
+      // campo já aberto (digitando) fica com o gesto; o número grande parado não
       const t = e.target as Element;
-      if (t.closest("textarea, select, .m3d-stage, [data-noswipe]") || (t.closest("input") && t === document.activeElement)) return;
+      if (t.closest("textarea, select, [data-noswipe]") || (t.closest("input") && t === document.activeElement)) return;
       st = { x: e.clientX, y: e.clientY, id: e.pointerId, lock: false, t: e.timeStamp, lx: e.clientX, vx: 0 };
     };
     const move = (e: PointerEvent) => {

@@ -1,6 +1,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useDeferredValue, useState } from "react";
 import { BodyFigure } from "../components/BodyFigure";
+import { BodyLines } from "../components/BodyLines";
+import { splitHeat } from "../lib/heat";
 import { Icon } from "../components/Icon";
 import { ExThumb } from "../components/ExThumb";
 import type { MuscleMap } from "../lib/muscles";
@@ -46,7 +48,7 @@ export function Exercises() {
               return (
                 <a key={g.name} className="card tap center" style={{ padding: "12px 6px 10px" }} href={href("exercicios", g.name)}>
                   <div style={{ display: "flex", justifyContent: "center", height: 96, overflow: "hidden" }}>
-                    <BodyFigure side={g.side} selected={new Set(g.muscles)} width={58} decorative />
+                    <BodyLines side={g.side} heat={splitHeat({ primary: g.muscles, support: [] })} width={40} decorative />
                   </div>
                   <div className="bold" style={{ marginTop: 6 }}>{tr(g.name)}</div>
                   <div className="tiny dim">{n} {p ? tr("· {0} no plano", p) : ""}</div>
@@ -84,8 +86,8 @@ export function ExerciseGroup({ group }: { group: string }) {
       <BackHeader eyebrow={tr("Exercícios")} title={group} onBack={() => back("exercicios")} />
       {g && (
         <div className="row" style={{ justifyContent: "center", gap: 18, marginBottom: 14 }}>
-          <BodyFigure side="front" selected={new Set(g.muscles)} width={84} />
-          <BodyFigure side="back" selected={new Set(g.muscles)} width={84} />
+          <BodyFigure side="front" heat={splitHeat({ primary: g.muscles, support: [] })} width={96} />
+          <BodyFigure side="back" heat={splitHeat({ primary: g.muscles, support: [] })} width={96} />
         </div>
       )}
       <div className="chips">

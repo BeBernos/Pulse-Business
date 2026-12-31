@@ -4,7 +4,7 @@ import seed from "../data/seed-plan.json";
 import { adherence, doneMuscleVolume, personalRecords, strengthSets, weekStreak, weeklyStats, type ASet } from "./analytics";
 import { bmi, bodyFatLabel, bodyFatSeries, change, compositionSeries, estimateBodyFat, ffmi, ffmiLabel, leanMass, movingAverage, navyBodyFat, rfmBodyFat, waistToHeight, waistToHeightLabel, weeklyRate } from "./body";
 import { addDay, defaultsFor, linkSuperset, moveItem, newPlan, removeDay, unlinkSuperset, updateDay, validate } from "./builder";
-import { dayStatus, monthGrid, nextTrainingDay, plannedPerWeek, scheduledDay } from "./calendar";
+import { dayStatus, monthGrid, plannedPerWeek, scheduledDay } from "./calendar";
 import { isGreenish } from "./color";
 import { planSchema } from "./plan";
 import { buildReminderEvents } from "./reminders";
@@ -18,7 +18,6 @@ describe("rodízio e status do dia", () => {
     expect(scheduledDay(rot, "2026-10-21")?.key).toBe("C");
     expect(scheduledDay(rot, "2026-10-22")).toBeNull();
     expect(scheduledDay(rot, "2026-10-23")?.key).toBe("A");
-    expect(nextTrainingDay(rot, "2026-10-22")).toMatchObject({ date: "2026-10-23" });
     expect(plannedPerWeek(rot)).toBe(5.3);
     expect(plannedPerWeek(plan)).toBe(5);
   });
@@ -94,6 +93,8 @@ describe("corpo", () => {
     expect(change(pts, 7)).toBe(-0.5);
     expect(weeklyRate(pts)).toBe(-0.75);
     expect(change([pts[0]], 7)).toBeNull();
+    // sem medida perto de 7 dias antes, não inventa: 85 em novembro não é "há 7 dias" em janeiro
+    expect(change([{ date: "2026-11-03", value: 85 }, { date: "2027-01-28", value: 83.5 }], 7)).toBeNull();
   });
   it("IMC", () => {
     expect(bmi(82.2, 178)).toBe(25.9);
@@ -191,17 +192,20 @@ describe("composição corporal", () => {
 describe("lembretes", () => {
   const opts = { workout: true, workoutTime: "05:30", forgot: true, forgotTime: "21:00", backup: true };
   const now = new Date(2026, 9, 18, 12).getTime(); // dom 18/10 12h
-  const ev = buildReminderEvents({ plan, today: "2026-10-18", now, trained: new Set(["2026-10-19"]), skipped: new Set(["2026-10-20"]), opts, lastBackupAt: null });
+  const ev = buildReminderEvents({ plan, today: "2026-10-18", now, queue: { done: [], skipped: new Set(["2026-10-19", "2026-10-20"]) }, opts, lastBackupAt: null });
   it("não avisa em dia de descanso, dia já treinado ou pulado", () => {
     const tags = ev.map((e) => e.tag);
-    expect(tags).not.toContain("treino-2026-10-19"); // treinou
-    expect(tags).not.toContain("treino-2026-10-20"); // pulou
+    expect(tags).not.toContain("treino-2026-10-19"); // pulou
+    expect(tags).not.toContain("treino-2026-10-20");
+    const trained = buildReminderEvents({ plan, today: "2026-10-19", now, queue: { done: [{ date: "2026-10-19", dayKey: "A" }] }, opts, lastBackupAt: null }).map((e) => e.tag);
+    expect(trained).not.toContain("treino-2026-10-19"); // já treinou hoje
+    expect(trained).toContain("treino-2026-10-20");
     expect(tags).not.toContain("treino-2026-10-21"); // quarta = descanso
     expect(tags).toContain("treino-2026-10-22"); // quinta C
     expect(tags).toContain("esqueci-2026-10-22");
   });
   it("pesagem: só nos dias escolhidos e se ainda não pesou", () => {
-    const w = buildReminderEvents({ plan, today: "2026-10-18", now, trained: new Set(), skipped: new Set(), opts: { ...opts, weigh: true, weighDays: [1, 4], weighTime: "07:00" }, lastBackupAt: null, weighed: new Set(["2026-10-19"]) });
+    const w = buildReminderEvents({ plan, today: "2026-10-18", now, queue: { done: [] }, opts: { ...opts, weigh: true, weighDays: [1, 4], weighTime: "07:00" }, lastBackupAt: null, weighed: new Set(["2026-10-19"]) });
     const tags = w.filter((e) => e.tag.startsWith("peso-")).map((e) => e.tag);
     expect(tags).not.toContain("peso-2026-10-19"); // segunda, já pesou
     expect(tags).toContain("peso-2026-10-22"); // quinta
@@ -216,11 +220,11 @@ describe("lembretes", () => {
   });
   it("backup: domingo 20h se o último tem mais de 7 dias; hoje 12h ainda dá tempo", () => {
     expect(ev.filter((x) => x.tag === "backup").map((x) => new Date(x.at).getDate())).toEqual([18]);
-    const recent = buildReminderEvents({ plan, today: "2026-10-18", now, trained: new Set(), skipped: new Set(), opts, lastBackupAt: now - 86_400_000 });
+    const recent = buildReminderEvents({ plan, today: "2026-10-18", now, queue: { done: [] }, opts, lastBackupAt: now - 86_400_000 });
     expect(recent.filter((x) => x.tag === "backup").map((x) => new Date(x.at).getDate())).toEqual([25]);
   });
   it("tudo desligado → nenhum aviso", () => {
-    expect(buildReminderEvents({ plan, today: "2026-10-18", now, trained: new Set(), skipped: new Set(), opts: { ...opts, workout: false, forgot: false, backup: false }, lastBackupAt: null })).toEqual([]);
+    expect(buildReminderEvents({ plan, today: "2026-10-18", now, queue: { done: [] }, opts: { ...opts, workout: false, forgot: false, backup: false }, lastBackupAt: null })).toEqual([]);
   });
 });
 

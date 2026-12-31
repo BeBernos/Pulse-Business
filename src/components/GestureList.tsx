@@ -8,14 +8,16 @@ const OPEN_W = 96; // largura do botão "Remover"
 
 /**
  * Lista com gestos: segure ~0,4 s e arraste para mudar a ordem (`onMove`); deslize para a esquerda para apagar
- * (`onDelete`): curto mostra o botão, longo ou rápido apaga direto. A rolagem da página continua normal.
+ * (`onDelete`): o gesto só mostra o botão, apagar exige o toque nele (24/12: um deslize rápido apagou um exercício
+ * sem o Rafael ver). A rolagem da página continua normal.
  */
-export function GestureList<T>({ items, keyOf, render, onMove, onDelete, gap = 8 }: {
+export function GestureList<T>({ items, keyOf, render, onMove, onDelete, delLabel = tr("Remover"), gap = 8 }: {
   items: readonly T[];
   keyOf: (item: T, i: number) => string;
   render: (item: T, i: number) => ReactNode;
   onMove?: (from: number, to: number) => void;
   onDelete?: (i: number) => void;
+  delLabel?: string;
   gap?: number;
 }) {
   const rows = useRef<(HTMLDivElement | null)[]>([]);
@@ -23,7 +25,7 @@ export function GestureList<T>({ items, keyOf, render, onMove, onDelete, gap = 8
   const [drag, setDragState] = useState<{ from: number; to: number; dy: number } | null>(null);
   const dragRef = useRef(drag);
   const setDrag = (d: typeof drag) => { dragRef.current = d; setDragState(d); };
-  const g = useRef<{ i: number; x: number; y: number; t: number; mode: "wait" | "swipe" | "drag" | "none"; timer?: number; el: HTMLElement; pid: number; mids?: number[]; h?: number; dx: number; moved: boolean } | null>(null);
+  const g = useRef<{ i: number; x: number; y: number; mode: "wait" | "swipe" | "drag" | "none"; timer?: number; el: HTMLElement; pid: number; mids?: number[]; h?: number; dx: number; moved: boolean } | null>(null);
 
   // arrastando: a página não rola (o toque é do item)
   useEffect(() => {
@@ -43,7 +45,7 @@ export function GestureList<T>({ items, keyOf, render, onMove, onDelete, gap = 8
     if (e.button !== 0 || (e.target as HTMLElement).closest("input, textarea, select, .gl-del")) return;
     const key = keyOf(items[i], i);
     if (open && open !== key) { slide(items.findIndex((x, j) => keyOf(x, j) === open), 0, true); setOpen(null); }
-    const st = { i, x: e.clientX, y: e.clientY, t: performance.now(), mode: "wait" as const, dx: open === key ? -OPEN_W : 0, moved: false, el: e.currentTarget as HTMLElement, pid: e.pointerId };
+    const st = { i, x: e.clientX, y: e.clientY, mode: "wait" as const, dx: open === key ? -OPEN_W : 0, moved: false, el: e.currentTarget as HTMLElement, pid: e.pointerId };
     g.current = st;
     if (onMove) {
       g.current.timer = window.setTimeout(() => {
@@ -72,7 +74,7 @@ export function GestureList<T>({ items, keyOf, render, onMove, onDelete, gap = 8
       if (onDelete && Math.abs(dx) > Math.abs(dy)) { s.mode = "swipe"; s.el.setPointerCapture?.(s.pid); }
       else { s.mode = "none"; return; }
     }
-    if (s.mode === "swipe") slide(s.i, Math.min(0, s.dx + dx), false);
+    if (s.mode === "swipe") slide(s.i, Math.max(-OPEN_W, Math.min(0, s.dx + dx)), false);
     else if (s.mode === "drag") {
       const y = s.mids![s.i] + dy;
       let to = s.i;
@@ -93,13 +95,7 @@ export function GestureList<T>({ items, keyOf, render, onMove, onDelete, gap = 8
       if (d && d.to !== d.from) onMove?.(d.from, d.to);
     } else if (s.mode === "swipe") {
       const dx = s.dx + (e.clientX - s.x);
-      const w = rows.current[s.i]?.offsetWidth ?? 320;
-      const speed = (e.clientX - s.x) / Math.max(1, performance.now() - s.t); // px/ms
-      if (dx < -w * 0.5 || speed < -0.9) {
-        slide(s.i, -w, true);
-        setOpen(null);
-        window.setTimeout(() => { slide(s.i, 0, false); onDelete?.(s.i); }, 200);
-      } else if (dx < -OPEN_W / 2) { slide(s.i, -OPEN_W, true); setOpen(keyOf(items[s.i], s.i)); }
+      if (dx < -OPEN_W / 2) { slide(s.i, -OPEN_W, true); setOpen(keyOf(items[s.i], s.i)); }
       else { slide(s.i, 0, true); setOpen(null); }
     }
     if (s.moved) {
@@ -136,8 +132,8 @@ export function GestureList<T>({ items, keyOf, render, onMove, onDelete, gap = 8
             onContextMenu={(e) => onMove && e.preventDefault()}
           >
             {onDelete && (
-              <button className="gl-del" onClick={() => { slide(i, 0, false); setOpen(null); onDelete(i); }} aria-label={tr("Remover")}>
-                <Icon name="trash" size={18} /> {tr("Remover")}
+              <button className="gl-del" onClick={() => { slide(i, 0, false); setOpen(null); onDelete(i); }} aria-label={delLabel}>
+                <Icon name="trash" size={18} /> {delLabel}
               </button>
             )}
             <div className="gl-front">{render(item, i)}</div>

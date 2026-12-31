@@ -33,6 +33,16 @@ describe("treinador do dia", () => {
     expect(out.filter((c) => c.type === "kg").map((c) => c.type === "kg" && [c.name, c.kg])).toEqual([["Seated Leg Press", 105], ["Horizontal Barbell Bench Press", 65]]);
   });
 
+  it("topo da faixa só com séries concluídas sem mexer nos números: propõe desligado e o alvo do Resumo não sobe", () => {
+    const { plan, day } = dayWith([ex("Seated Leg Press")]);
+    const base = { plan, day, week: 1, library: LIBRARY };
+    const auto = (n: number) => top(100).map((s, i) => ({ ...s, auto: i < n }));
+    expect(coachChanges({ ...base, checkin: { energy: 1, sleep: 1 }, last: () => auto(3) })).toMatchObject([{ type: "kg", kg: 105, unsure: true }]);
+    expect(coachChanges({ ...base, checkin: { energy: 1, sleep: 1 }, last: () => auto(2) })[0]).not.toHaveProperty("unsure");
+    expect(nextTargets({ ...base, last: () => auto(3) })).toMatchObject([{ kg: 100 }]);
+    expect(nextTargets({ ...base, last: () => auto(2) })).toMatchObject([{ kg: 105 }]);
+  });
+
   it("não sobe em dia abaixo, sem bater a faixa, depois de 5 dias parado ou com carga no plano", () => {
     const { plan, day } = dayWith([ex("Seated Leg Press")]);
     const base = { plan, day, week: 1, library: LIBRARY };
@@ -154,6 +164,27 @@ describe("meta por série", () => {
     expect(setGoals({ ...base, ...h })[0]).toMatchObject({ reps: [8, 8, 8], hold: true });
     const heavy = dayWith([ex("Seated Leg Press", { kg: 110 })]);
     expect(coachChanges({ ...base, ...heavy, ...h })).toMatchObject([{ type: "kg", why: "hold", from: 110, kg: 100 }]);
+  });
+  it("2 treinos na falha sem subida no plano: propõe baixar; ligada só se as reps saíram da faixa", () => {
+    const sessions = [1, 2].map((n) => ({ id: `s${n}`, date: `2026-12-0${n}`, startedAt: n }));
+    const h = (reps: number, kg = 100, rir: number | null = 0) => workHistory(sessions, sessions.flatMap((s) => [0, 1, 2].map((i) => ({ sessionId: s.id, exercise: "Seated Leg Press", setIndex: i, kg, reps, rir }))), "2026-12-04");
+    const kg = (x: ReturnType<typeof h>, d = {}) => coachChanges({ ...base, ...d, ...x }).map((c) => (c.type === "kg" ? [c.from, c.kg, c.why, !!c.unsure] : [c.type]));
+    expect(kg(h(6))).toEqual([[100, 90, "fail", false]]); // abaixo de 8–10
+    expect(kg(h(8))).toEqual([[100, 90, "fail", true]]);
+    expect(kg(h(10))).toEqual([[100, 90, "fail", true]]); // no topo, mas na falha: não sobe
+    expect(kg(h(8, 100, null))).toEqual([]); // sem RIR anotado não acusa falha
+    expect(kg(h(6), dayWith([ex("Seated Leg Press", { kg: 100 })]))).toEqual([[100, 90, "fail", false]]); // carga escrita no plano
+    // ligou: sem meta; deixou desligada: repete as reps com reserva
+    const c = coachChanges({ ...base, ...h(8) });
+    expect(setGoals({ ...base, ...h(8), changes: c })).toEqual([]);
+    expect(setGoals({ ...base, ...h(8) })[0]).toMatchObject({ hold: true });
+    // só a 1ª série teve o RIR anotado: 1 de 3 não é treino na falha
+    expect(workHistory(sessions, [0, 1, 2].map((i) => ({ sessionId: "s1", exercise: "Seated Leg Press", setIndex: i, kg: 100, reps: 8, rir: i ? null : 0 })), "2026-12-04").fails("Seated Leg Press")).toBe(0);
+  });
+  it("carga mista não sobe: o salto só vale com todas as séries na mesma carga", () => {
+    const sets = (...kgs: number[]) => () => kgs.map((kg) => ({ kg, reps: 10, rir: 2 }));
+    expect(coachChanges({ ...base, last: sets(60, 60, 70) })).toEqual([]);
+    expect(coachChanges({ ...base, last: sets(70, 70, 70) })).toMatchObject([{ type: "kg", why: "up", from: 70 }]);
   });
 });
 

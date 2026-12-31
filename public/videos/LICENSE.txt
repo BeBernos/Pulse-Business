@@ -1,0 +1,9 @@
+Exercise videos (.mp4) and their thumbnails (.jpg)
+
+All files in this folder except the three listed below are adapted from Z-Anatomy
+(https://github.com/Z-Anatomy/The-blend) by Gauthier Kervyn and Marcin Zielinski, based on BodyParts3D.
+Changes: muscles grouped, proportions adjusted, new skin, light and materials, equipment added, posed and animated per exercise.
+License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+
+Not derived from Z-Anatomy (covered by the LICENSE at the root of the repository):
+wide-grip-lat-pulldown, seated-leg-press, half-kneeling-hamstring-stretch

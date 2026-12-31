@@ -13,6 +13,410 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.56.0",
+    date: "2026-12-30",
+    title: "Telas mais enxutas",
+    items: [
+      "Início: o botão Começar treino fica sempre à vista, acima das abas. Os avisos aparecem um de cada vez e a semana, o ciclo e o peso viraram um cartão só.",
+      "Evolução cabe em uma tela. Músculos, força, recordes e histórico têm cada um a sua página.",
+      "Corpo: o peso em destaque, com 7 dias, 30 dias e meta. As medidas ficam só no boneco: toque nele para ver ou registrar.",
+      "Letras maiores nos textos pequenos e botões mais fáceis de acertar.",
+      "O fundo Atmosfera chegou a Exercícios, Progresso, Corpo e Ajustes.",
+    ],
+    en: {
+      title: "Leaner screens",
+      items: [
+        "Home: the Start workout button is always in view, above the tabs. Notices show one at a time, and the week, cycle and weight are now a single card.",
+        "Evolution fits on one screen. Muscles, strength, records and history each have their own page.",
+        "Body: your weight up front, with 7 days, 30 days and goal. Measurements live on the figure: tap it to see or log them.",
+        "Small text is larger and buttons are easier to hit.",
+        "The Atmosphere background now covers Exercises, Progress, Body and Settings.",
+      ],
+    },
+  },
+  {
+    version: "1.55.1",
+    date: "2026-12-30",
+    title: "Números impossíveis não entram",
+    items: [
+      "Carga ou repetição negativa ou absurda (dedo a mais no teclado) não é mais gravada: o campo volta ao que estava.",
+      "No fim do treino, o alvo grande da próxima vez é sempre de um exercício com carga.",
+    ],
+    en: {
+      title: "Impossible numbers stay out",
+      items: [
+        "Negative or absurd loads and reps (an extra tap on the keypad) are no longer saved: the field goes back to what it was.",
+        "At the end of a workout, the big target for next time is always from a loaded exercise.",
+      ],
+    },
+  },
+  {
+    version: "1.55.0",
+    date: "2026-12-30",
+    title: "Mais leve e mais conferido",
+    items: [
+      "O app abre mais rápido quando há muitos treinos guardados.",
+      "Corrigido: depois da última série do treino, o app ainda abria a tela de descanso. Agora ele mostra direto o “Tudo feito”.",
+      "Corrigido: o cartão “Tudo feito” e o do treino em andamento no Início apareciam desalinhados.",
+      "A leitura dos dados mudou para o iPhone não derrubá-la quando você volta para o app.",
+      "Por dentro: cada mudança agora passa por um treino inteiro de teste, do check-in ao resumo, antes de valer.",
+    ],
+    en: {
+      title: "Lighter and better checked",
+      items: [
+        "The app opens faster when there are many workouts saved.",
+        "Fixed: after the last set of the workout the app still opened the rest screen. It now goes straight to “All done”.",
+        "Fixed: the “All done” card and the ongoing workout card on Home were misaligned.",
+        "Data is now read in a way the iPhone doesn't drop when you come back to the app.",
+        "Under the hood: every change now goes through a full test workout, from check-in to summary.",
+      ],
+    },
+  },
+  {
+    version: "1.54.0",
+    date: "2026-12-30",
+    title: "Treinos em cartões",
+    items: [
+      "A tela de Treinos agora tem um cartão por treino, na ordem da fila. Deslize para os lados, ou toque na data, para ver as séries e as cargas de cada um.",
+      "Espiar: toque em qualquer exercício para abrir o treino inteiro sem começar nada, com aquecimento, última vez, descanso, puxador, exercício reserva e vídeo. As setas passam para o treino seguinte.",
+      "No Início, em dia de descanso ou depois de treinar, há um botão para espiar o próximo treino. A lista de próximos treinos também abre a espiada.",
+      "Editar, trocar e importar programa, treino livre e “Por que este plano” foram para o botão de três pontos.",
+    ],
+    en: {
+      title: "Workouts as cards",
+      items: [
+        "The Workouts screen now has one card per workout, in queue order. Swipe sideways, or tap a date, to see the sets and loads of each one.",
+        "Peek: tap any exercise to open the whole workout without starting it, with warm-up, last time, rest, handle, backup exercise and video. The arrows move to the next workout.",
+        "On Home, on rest days or after training, there is a button to peek at the next workout. The list of upcoming workouts opens the peek too.",
+        "Edit, switch and import program, free workout and “Why this plan” moved to the three-dot button.",
+      ],
+    },
+  },
+  {
+    version: "1.53.0",
+    date: "2026-12-30",
+    title: "Seus dados com rede de segurança",
+    items: [
+      "O servidor guarda uma cópia dos seus dados por semana, das últimas 8 semanas. Fica em Ajustes → Seus dados → Cópias automáticas, com baixar e restaurar.",
+      "Corrigido: com a hora do celular adiantada ou atrasada, uma mudança feita em outro aparelho podia não aparecer.",
+      "Corrigido: o mesmo lembrete podia chegar duas vezes, e ligar os lembretes em dois aparelhos ao mesmo tempo podia apagar um deles.",
+      "Quando o iPhone derruba a leitura dos dados ao voltar para o app, ele se recarrega sozinho em vez de parar na tela de erro.",
+      "Tocar em usar a digital num aparelho que já tem a digital não aparece mais como erro.",
+    ],
+    en: {
+      title: "A safety net for your data",
+      items: [
+        "The server keeps one copy of your data a week, for the last 8 weeks. Find it in Settings → Your data → Automatic copies, to download or restore.",
+        "Fixed: when the phone's clock was fast or slow, a change made on another device might not show up.",
+        "Fixed: the same reminder could arrive twice, and turning reminders on in two devices at the same time could drop one of them.",
+        "When the iPhone drops the data read as you return to the app, it reloads by itself instead of stopping at the error screen.",
+        "Asking to use fingerprint on a device that already has it no longer shows as an error.",
+      ],
+    },
+  },
+  {
+    version: "1.52.0",
+    date: "2026-12-25",
+    title: "A virada do bloco",
+    items: [
+      "Quando o bloco acaba, a agenda para. O app não repete mais a semana de pico: ele oferece uma semana leve até o próximo bloco começar.",
+      "Dá para importar o próximo bloco antes da hora. O atual segue até o último dia e a troca acontece sozinha.",
+      "Comparar blocos ganhou séries por músculo, cintura e a maior carga de cada exercício.",
+      "A revisão do ciclo leva para o Claude os números do bloco e do anterior já somados, e o próximo bloco sai com semana leve a cada 4 a 6 semanas e metas a partir do que você fez de verdade.",
+      "Corrigido: “Pedir a revisão do ciclo” mandava só a semana atual em vez do bloco inteiro.",
+      "Corrigido: “kg em 7 dias” comparava com um peso de meses atrás quando faltavam pesagens. Agora só aparece quando há uma pesagem por perto.",
+    ],
+    en: {
+      title: "Changing blocks",
+      items: [
+        "When the block ends, the schedule stops. The app no longer repeats the peak week: it offers a light week until the next block starts.",
+        "You can import the next block ahead of time. The current one runs to its last day and the switch happens on its own.",
+        "Compare blocks now shows weekly sets per muscle, waist and the top load of each exercise.",
+        "The cycle review sends Claude the totals of this block and the previous one, and the next block comes with a light week every 4 to 6 weeks and targets based on what you actually did.",
+        "Fixed: “Ask Claude for the cycle review” sent only the current week instead of the whole block.",
+        "Fixed: “kg in 7 days” compared with a weight from months ago when weigh-ins were missing. It now shows only when there is one close by.",
+      ],
+    },
+  },
+  {
+    version: "1.51.0",
+    date: "2026-12-25",
+    title: "O treinador também sabe baixar",
+    items: [
+      "Dois treinos seguidos na falha, com o plano pedindo repetição de reserva: o treinador propõe baixar a carga. Você decide. A proposta só vem ligada quando as repetições também saíram da faixa.",
+      "Salto de carga só quando todas as séries foram com o mesmo peso. Antes, 60, 60 e 70 kg viravam proposta de 72,5.",
+      "RIR 0 não passa mais sozinho para a série seguinte: depois de uma falha, o app pergunta de novo. Os outros valores continuam vindo da série anterior.",
+      "O tempo médio e o ritmo não contam mais treino lançado de novo em 2 minutos nem pausa longa com o app aberto.",
+    ],
+    en: {
+      title: "The coach can also go lighter",
+      items: [
+        "Two workouts in a row to failure when the plan asks for reps in reserve: the coach suggests a lighter load. You decide. It only comes turned on when the reps also fell out of the range.",
+        "A load jump only comes when every set used the same weight. Before, 60, 60 and 70 kg turned into a 72.5 suggestion.",
+        "RIR 0 is no longer copied to the next set: after a failure the app asks again. Other values still come from the previous set.",
+        "Average time and pace no longer count a workout logged again in 2 minutes or a long pause with the app open.",
+      ],
+    },
+  },
+  {
+    version: "1.50.0",
+    date: "2026-12-25",
+    title: "O treino cabe na semana",
+    items: [
+      "Perdeu um treino? Ele não some mais: vem no próximo dia de treino e os outros andam uma casa. O dia da semana virou só sugestão.",
+      "O app não põe dois treinos seguidos para os mesmos músculos: se ontem foi perna, hoje vem outro na frente.",
+      "Semana corrida: em \"Vou treinar menos dias esta semana\", diga quantos treinos cabem e o app propõe quais fazer. Os outros ficam para a semana seguinte e não contam como falta.",
+      "Aviso no Início quando uma prioridade do plano passa 10 dias sem treino direto, com o treino que resolve.",
+      "Lembretes, calendário, fim de treino e a Mesa mostram o mesmo próximo treino.",
+      "Correção: abrir um treino ou uma análise que já não existe (por um aviso antigo, por exemplo) deixava a tela em branco. Agora o app diz o que houve e volta.",
+    ],
+    en: {
+      title: "Training that fits your week",
+      items: [
+        "Missed a workout? It no longer disappears: it comes on your next training day and the others move down one. The weekday is now only a suggestion.",
+        "The app won't put two workouts for the same muscles back to back: if yesterday was legs, another one goes first today.",
+        "Busy week: in \"I have fewer days this week\", say how many workouts fit and the app suggests which ones to do. The rest move to next week and don't count as missed.",
+        "A notice on Home when a priority in your plan goes 10 days without direct work, with the workout that covers it.",
+        "Reminders, calendar, workout summary and Mesa all show the same next workout.",
+        "Fix: opening a workout or analysis that no longer exists (from an old notification, for example) left a blank screen. Now the app says what happened and takes you back.",
+      ],
+    },
+  },
+  {
+    version: "1.49.0",
+    date: "2026-12-25",
+    title: "Nada some, nada trava",
+    items: [
+      "Deslizar um item da lista agora só mostra o botão. Para apagar, é preciso tocar nele.",
+      "Exercício do plano que você tira do treino fica em \"Fora de hoje\", com as séries guardadas, e pode voltar até o fim do treino.",
+      "O Finalizar mostra o que ficou de fora e avisa se era prioridade. O Claude também fica sabendo.",
+      "Se uma tela der erro, aparece um aviso com \"Voltar ao início\" e \"Baixar backup\", no lugar da tela em branco.",
+      "Um registro com problema não segura mais a sincronização dos outros.",
+      "Alguns textos que ainda apareciam em português no app em inglês foram traduzidos.",
+    ],
+    en: {
+      title: "Nothing disappears, nothing gets stuck",
+      items: [
+        "Swiping an item in a list now only shows the button. You have to tap it to delete.",
+        "A planned exercise you take out of the workout stays under \"Not today\", with its sets kept, and you can bring it back until you finish.",
+        "Finish shows what was left out and tells you if it was a priority. Claude gets to know it too.",
+        "If a screen fails, you see a message with \"Back to start\" and \"Download backup\" instead of a blank screen.",
+        "One bad record no longer holds back syncing for the rest.",
+        "Some texts that still showed in Portuguese in the English app are now translated.",
+      ],
+    },
+  },
+  {
+    version: "1.48.0",
+    date: "2026-12-25",
+    title: "O 3D saiu do app",
+    items: [
+      "Agora que todos os exercícios têm vídeo, o boneco 3D saiu.",
+      "Se o vídeo não carregar (sem internet) ou se o exercício for criado por você, aparece o desenho, como antes.",
+    ],
+    en: {
+      title: "3D is gone",
+      items: [
+        "Now that every exercise has a video, the 3D figure was removed.",
+        "If the video can't load (no internet) or you created the exercise yourself, you still see the drawing.",
+      ],
+    },
+  },
+  {
+    version: "1.47.0",
+    date: "2026-12-25",
+    title: "A lista inteira em vídeo",
+    items: [
+      "Os 64 exercícios de Pilates com aparelhos (Reformer, Cadillac, Chair e Barrel) agora têm vídeo.",
+      "Com eles, todos os 445 exercícios que o app sugere têm vídeo. Cada um só baixa quando você abre o exercício.",
+    ],
+    en: {
+      title: "The whole list on video",
+      items: [
+        "The 64 Pilates exercises on equipment (Reformer, Cadillac, Chair and Barrel) now have a video.",
+        "With them, all 445 exercises the app suggests have a video. Each one only downloads when you open the exercise.",
+      ],
+    },
+  },
+  {
+    version: "1.46.0",
+    date: "2026-12-25",
+    title: "Pilates de solo em vídeo",
+    items: [
+      "Os 51 exercícios de Pilates feitos no chão agora têm vídeo. Ao todo são 381.",
+      "Faltam só os 64 de Pilates com aparelhos (Reformer, Cadillac, Chair e Barrel), que seguem com o desenho até o vídeo ficar pronto.",
+    ],
+    en: {
+      title: "Mat Pilates on video",
+      items: [
+        "All 51 mat Pilates exercises now have a video. That makes 381 in total.",
+        "Only the 64 Pilates exercises on equipment (Reformer, Cadillac, Chair and Barrel) are left; they keep the drawing until their video is ready.",
+      ],
+    },
+  },
+  {
+    version: "1.45.0",
+    date: "2026-12-25",
+    title: "Funcional e mobilidade em vídeo",
+    items: [
+      "Mais 70 exercícios com vídeo: kettlebell, medicine ball, corda naval, saltos, TRX, caminhadas com peso e os alongamentos que faltavam. Ao todo são 330.",
+      "Agora só faltam os de Pilates, que seguem com o desenho até o vídeo ficar pronto.",
+    ],
+    en: {
+      title: "Functional and mobility on video",
+      items: [
+        "70 more exercises with a video: kettlebell, medicine ball, battle ropes, jumps, TRX, loaded carries and the remaining stretches. That makes 330 in total.",
+        "Only the Pilates ones are left; they keep the drawing until their video is ready.",
+      ],
+    },
+  },
+  {
+    version: "1.44.0",
+    date: "2026-12-24",
+    title: "Toda a academia em vídeo",
+    items: [
+      "Mais 58 exercícios com vídeo: o resto do peito, pernas, glúteo, lombar, abdômen e cardio (esteira, bicicleta e rua). Com isso, todos os exercícios de academia da lista têm vídeo; ao todo são 260.",
+      "Faltam os de mobilidade, os funcionais e os de Pilates, que seguem com o desenho até o vídeo ficar pronto.",
+    ],
+    en: {
+      title: "The whole gym on video",
+      items: [
+        "58 more exercises with a video: the rest of the chest ones, legs, glutes, lower back, abs and cardio (treadmill, bike and outdoors). Every gym exercise in the list now has a video, 260 in total.",
+        "Mobility, functional and Pilates exercises are next; they keep the drawing until their video is ready.",
+      ],
+    },
+  },
+  {
+    version: "1.43.0",
+    date: "2026-12-24",
+    title: "Costas, ombro e peito em vídeo",
+    items: [
+      "Mais 61 exercícios de academia com vídeo: o resto das puxadas e remadas, os de ombro e boa parte dos de peito. Agora são 202 com vídeo.",
+      "Quatro vídeos de rosca alternada foram refeitos: o halter borrava quando o braço subia.",
+    ],
+    en: {
+      title: "Back, shoulders and chest on video",
+      items: [
+        "61 more gym exercises with a video: the rest of the pulldowns and rows, the shoulder ones and many of the chest ones. That makes 202 with a video.",
+        "Four alternating curl videos were redone: the dumbbell blurred as the arm went up.",
+      ],
+    },
+  },
+  {
+    version: "1.42.0",
+    date: "2026-12-24",
+    title: "Mais 84 exercícios em vídeo",
+    items: [
+      "Começou o resto da lista: mais 84 exercícios de academia agora têm vídeo com o corpo de vidro. São os de bíceps, tríceps e antebraço, boa parte das remadas, algumas puxadas e os encolhimentos de ombro (shrugs).",
+      "Os aparelhos seguem o estilo dos de uma academia comum.",
+      "O resto da lista chega em partes. Estes vídeos só baixam quando você abre o exercício.",
+    ],
+    en: {
+      title: "84 more exercises on video",
+      items: [
+        "The rest of the list has started: 84 more gym exercises now have a glass body video. They cover biceps, triceps and forearms, many of the rows, some pulldowns, and the shrugs.",
+        "The machines follow the style of a regular commercial gym.",
+        "The rest of the list will arrive in parts. These videos only download when you open the exercise.",
+      ],
+    },
+  },
+  {
+    version: "1.41.1",
+    date: "2026-12-24",
+    title: "Barra do descanso no lugar",
+    items: [
+      "Treino no iPhone: a barra do descanso podia parar no meio da tela ao rolar, depois de digitar a carga ou as repetições. Agora ela acompanha a tela, sempre embaixo.",
+      "Concluir a série fecha o teclado.",
+    ],
+    en: {
+      title: "Rest bar back in place",
+      items: [
+        "Workout on iPhone: the rest bar could get stuck in the middle of the screen when scrolling, after typing the weight or reps. It now follows the screen, always at the bottom.",
+        "Completing a set closes the keyboard.",
+      ],
+    },
+  },
+  {
+    version: "1.41.0",
+    date: "2026-12-24",
+    title: "Todo o seu treino em vídeo",
+    items: [
+      "Mais 50 vídeos com o corpo de vidro: agora todos os exercícios do plano têm vídeo, do aquecimento ao alongamento final.",
+      "O vídeo do Standing Dumbbell Lateral Raises foi refeito: a palma da mão estava virada para o lado errado.",
+      "Os vídeos do plano ficam guardados no aparelho e funcionam sem internet. São uns 10 MB, baixados uma vez só.",
+    ],
+    en: {
+      title: "Your whole workout on video",
+      items: [
+        "50 more glass body videos: every exercise in the plan now has one, from the warm-up to the final stretch.",
+        "The Standing Dumbbell Lateral Raises video was redone: the palm was facing the wrong way.",
+        "The plan's videos are kept on the device and work offline. They take about 10 MB, downloaded only once.",
+      ],
+    },
+  },
+  {
+    version: "1.40.0",
+    date: "2026-12-24",
+    title: "Vídeos com o corpo de vidro",
+    items: [
+      "Quatro exercícios ganharam vídeo com o mesmo corpo do boneco dos músculos: Smith Machine Lunges, Seated Leg Curls, Back Extension e Standing Dumbbell Lateral Raises.",
+      "Eles também funcionam sem internet quando estão no seu plano.",
+    ],
+    en: {
+      title: "Glass body videos",
+      items: [
+        "Four exercises now have a video with the same body as the muscle figure: Smith Machine Lunges, Seated Leg Curls, Back Extension and Standing Dumbbell Lateral Raises.",
+        "They also work offline when they are in your plan.",
+      ],
+    },
+  },
+  {
+    version: "1.39.0",
+    date: "2026-12-24",
+    title: "Boneco novo dos músculos",
+    items: [
+      "O boneco agora é um corpo anatômico de frente e costas, com pele de vidro e o músculo aceso como brasa, na cor do treino.",
+      "Antes do treino, ele mostra o que vai ativar: músculos principais bem acesos e os de apoio mais fracos.",
+      "Depois do treino, o brilho segue as séries feitas, com a lista de séries por músculo logo abaixo.",
+      "O corpo novo também está em Evolução, Progresso, Corpo e na lista de exercícios, e funciona sem internet.",
+    ],
+    en: {
+      title: "New muscle figure",
+      items: [
+        "The figure is now an anatomical body, front and back, with glass skin and muscles that glow like embers in the workout's color.",
+        "Before the workout it shows what you will activate: main muscles fully lit and supporting ones dimmer.",
+        "After the workout the glow follows the sets you did, with sets per muscle listed right below.",
+        "The new body is also in Evolution, Progress, Body and the exercise list, and it works offline.",
+      ],
+    },
+  },
+  {
+    version: "1.38.0",
+    date: "2026-12-24",
+    title: "Números de verdade no treino",
+    items: [
+      "Cada série já vem com a própria meta de repetições, em vez de copiar a série anterior. Se você fez menos, a próxima também baixa.",
+      "O treinador só sobe a carga sozinho quando você confirmou as reps. Na dúvida, o aumento aparece desligado e você decide.",
+      "Rampa automática no primeiro exercício pesado do dia (50%, 70% e 85% da carga), quando o plano não traz a dele.",
+      "Aquecimento com cronômetro: mostra o exercício certo, o segundo lado e cada série, e marca o item no fim.",
+      "Série sem carga e sem repetições não conta mais como feita.",
+      "O RIR da primeira série e o botão Começar treino ficam sempre à vista.",
+      "Cardio concluído sem digitar grava só o tempo; batimentos e calorias, só se você anotar.",
+    ],
+    en: {
+      title: "Real numbers in your workout",
+      items: [
+        "Each set now comes with its own rep goal instead of copying the previous set. If you did fewer, the next one drops too.",
+        "The coach only raises the load on its own when you confirmed the reps. When in doubt, the increase shows up turned off and you decide.",
+        "Automatic ramp-up on the first heavy exercise of the day (50%, 70% and 85% of the load) when the plan doesn't bring its own.",
+        "Timed warm-up: shows the right exercise, the second side and each set, and checks the item off at the end.",
+        "A set with no load and no reps no longer counts as done.",
+        "RIR on the first set and the Start workout button are always in view.",
+        "Cardio finished without typing saves only the time; heart rate and calories only if you write them down.",
+      ],
+    },
+  },
+  {
     version: "1.37.1",
     date: "2026-12-23",
     title: "Avisos no iPhone",

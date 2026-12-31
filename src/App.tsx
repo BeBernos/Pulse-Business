@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { Icon } from "./components/Icon";
+import { CrashGuard } from "./components/Crash";
 import { ToastHost } from "./components/ui";
 import { WhatsNew } from "./components/WhatsNew";
 import { LiveWorkout } from "./components/LiveWorkout";
@@ -41,7 +42,7 @@ const ClaudeScreen = chunk(() => import("./screens/Claude"))("ClaudeScreen");
 const Feedback = chunk(() => import("./screens/Feedback"))("Feedback");
 const MesaScreen = chunk(() => import("./screens/Mesa"))("MesaScreen");
 const MotionGallery = chunk(() => import("./screens/MotionGallery"))("MotionGallery");
-const Body = body("Body"), MeasureDetail = body("MeasureDetail");
+const Body = body("Body"), MeasureDetail = body("MeasureDetail"), CompositionScreen = body("CompositionScreen");
 const ProgramEditor = editor("ProgramEditor"), DayEditor = editor("DayEditor");
 const Exercises = exercises("Exercises"), ExerciseGroup = exercises("ExerciseGroup");
 const Progress = progress("Progress"), SessionDetail = progress("SessionDetail");
@@ -102,10 +103,14 @@ export function App() {
       if (a === "programa" && b) screen = <ProgramEditor id={b} />;
       else if (a === "dia" && b && c) screen = <DayEditor key={`${b}/${c}/${d ?? ""}`} planId={b} dayKey={c} week={d ? Number(d) || undefined : undefined} />;
       else if (a === "importar" || (raw === "mais" && a === "importar")) screen = <ImportPlan />;
-      else screen = <Workouts />;
+      else {
+        screen = <Workouts spy={a === "espiar" ? b : undefined} />;
+        atmosPage = true;
+      }
       break;
     case "exercicios":
       screen = a ? <ExerciseGroup group={a} /> : <Exercises />;
+      atmosPage = true;
       break;
     case "exercicio":
       screen = <ExerciseDetail name={a} />;
@@ -113,8 +118,7 @@ export function App() {
       break;
     case "progresso":
       screen = <Progress tab={a} param={b} />;
-      // Evolução (Pulse 2): painel escuro com a névoa da Atmosfera
-      atmosPage = !a || a === "evolucao";
+      atmosPage = true;
       break;
     case "historico":
       // links antigos (antes do Pulse) usavam o número da sessão: 57 → "m00000057"
@@ -122,7 +126,8 @@ export function App() {
       tab = "progresso";
       break;
     case "corpo":
-      screen = a === "medida" && b ? <MeasureDetail type={b} /> : a === "fotos" ? <Photos /> : <Body add={a === "novo" && b && b in MEASURE_TYPES ? (b as MeasureType) : undefined} />;
+      screen = a === "medida" && b ? <MeasureDetail type={b} /> : a === "composicao" ? <CompositionScreen /> : a === "fotos" ? <Photos /> : <Body add={a === "novo" && b && b in MEASURE_TYPES ? (b as MeasureType) : undefined} />;
+      atmosPage = true;
       break;
     case "movimentos":
       screen = <MotionGallery group={a} cols={Number(b) || 2} filter={c} />;
@@ -130,6 +135,7 @@ export function App() {
       break;
     case "ajustes":
       screen = <Settings sec={a} />;
+      atmosPage = true;
       tab = "inicio";
       break;
     case "feedback":
@@ -164,15 +170,17 @@ export function App() {
       </div>
     );
     if (page === "exercicio" && a) content = split(exGroup ? <ExerciseGroup group={exGroup} /> : <Exercises />, screen);
-    else if (page === "exercicios" && a) content = split(screen, <div className="split-empty">Escolha um exercício da lista para ver a animação, o passo a passo e a sua evolução.</div>);
+    else if (page === "exercicios" && a) content = split(screen, <div className="split-empty">{tr("Escolha um exercício da lista para ver o vídeo, o passo a passo e a sua evolução.")}</div>);
     else if (page === "historico" && a) content = split(<Progress tab="sessoes" />, screen);
     else if (page === "claude" && a) content = split(<ClaudeScreen />, screen);
   }
+  // névoa forte só onde há um número grande; em lista e leitura ela fica baixa
+  const calm = ["exercicios", "ajustes"].includes(page) || (page === "progresso" && !!a && (a !== "evolucao" || !!b)) || (page === "corpo" && !!a && a !== "novo");
   const isSplit = wide && content.type === "div" && (content.props as { className?: string }).className === "split";
 
   return (
-    <div className={`app${page === "treino" || page === "resumo" || page === "antes" ? " focus" : ""}${atmosPage ? " atmos" : ""}`}>
-      <div className={`content${isSplit ? " split-wrap" : ""}`}><Suspense fallback={<div className="screen" />}>{content}</Suspense></div>
+    <div className={`app${page === "treino" || page === "resumo" || page === "antes" ? " focus" : ""}${atmosPage ? " atmos" : ""}${calm ? " calm" : ""}`}>
+      <div className={`content${isSplit ? " split-wrap" : ""}`}><CrashGuard key={route.join("/")}><Suspense fallback={<div className="screen" />}>{content}</Suspense></CrashGuard></div>
       {page !== "treino" && page !== "resumo" && page !== "antes" && (
         <div className="tabbar">
           <a className="side-only side-brand" href={href("inicio")} aria-label={tr("Pulse — início")}><span className="dot" />{tr("Pulse")}</a>

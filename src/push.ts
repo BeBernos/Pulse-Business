@@ -1,8 +1,9 @@
 import { currentAccount } from "./account";
-import { db, getSettings, setSetting } from "./db";
+import { db, getSettings, planToday, setSetting } from "./db";
 import { tr } from "./i18n";
 import { recordError } from "./lib/feedback";
 import { isoDay } from "./lib/calendar";
+import { queueInput } from "./lib/queue";
 import { buildReminderEvents } from "./lib/reminders";
 
 /** Lembretes por Web Push: inscreve o aparelho e envia ao Worker a lista de avisos calculada aqui. */
@@ -73,7 +74,7 @@ export async function syncReminders(create = false): Promise<number> {
   if (!s.remindOn || !s.deviceId || !currentAccount() || !pushSupported() || Notification.permission !== "granted") return 0;
   const sub = await subscription(create);
   if (!sub) return 0;
-  const plan = s.activePlanId ? (await db.plans.get(s.activePlanId))?.plan : undefined;
+  const plan = (await planToday())?.plan;
   const sessions = await db.sessions.where("status").equals("done").toArray();
   const skips = await db.skips.toArray();
   const weighed = new Set((await db.measures.where("type").equals("peso").toArray()).map((m) => m.date));
@@ -81,8 +82,7 @@ export async function syncReminders(create = false): Promise<number> {
     plan,
     today: isoDay(),
     now: Date.now(),
-    trained: new Set(sessions.map((x) => x.date)),
-    skipped: new Set(skips.map((x) => x.date)),
+    queue: queueInput({ sessions: sessions.sort((a, b) => a.startedAt - b.startedAt), skips }, s.shortWeeks, s.lightUntil, await db.exercises.toArray()),
     opts: { workout: s.remindWorkout, workoutTime: s.remindTime, forgot: s.remindForgot, forgotTime: s.remindForgotTime, backup: s.remindBackup, weigh: s.remindWeigh, weighDays: s.weighDays, weighTime: s.weighTime },
     weighed,
     lastBackupAt: s.lastBackupAt,

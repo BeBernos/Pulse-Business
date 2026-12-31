@@ -16,10 +16,12 @@ import { suggestSubstitutes } from "./substitutes";
 
 interface Lib { name: string; group: string; pattern: string; equipment: string; kind?: string; unilateral?: boolean; vetoed?: boolean; muscles?: { primary: MuscleId[]; secondary: MuscleId[] } }
 /** Séries de trabalho feitas na última vez (em ordem). */
-export type LastWork = { kg: number | null; reps: number | null; rir?: number | null }[];
+export type LastWork = { kg: number | null; reps: number | null; rir?: number | null; auto?: boolean }[];
 
+// `unsure` = começa desligada: no "up", o topo da faixa veio só de séries concluídas sem mexer nos números; no "fail", as
+// reps ainda couberam na faixa (a falha pode ter sido só anotação)
 export type CoachChange =
-  | { id: string; type: "kg"; exOrder: number; name: string; kg: number; from: number; why: "up" | "down" | "back" | "hold" | "light" | "hurt"; days?: number }
+  | { id: string; type: "kg"; exOrder: number; name: string; kg: number; from: number; why: "up" | "down" | "back" | "hold" | "fail" | "light" | "hurt"; days?: number; unsure?: boolean }
   | { id: string; type: "rep"; exOrder: number; name: string; kg: number; next: number; reps: number[] }
   | { id: string; type: "cut"; exOrder: number; name: string; from: number; to: number; min?: number; light?: boolean }
   | { id: string; type: "swap"; exOrder: number; name: string; to: string; area: string }
@@ -128,6 +130,8 @@ const eased = (p: CoachInput, name: string, e?: Lib) => (p.hurt?.(name)?.intensi
  * - 3+ semanas sem o exercício → recomeça abaixo da última carga (`GAP_DAYS`), também quando o plano traz a carga.
  * - Dia ruim → ~10% abaixo (no mínimo um salto). Carga do plano só desce.
  * - Dois treinos seguidos na falha (RIR 0) quando o plano pede reserva: se o plano sobe a carga, segura a da última vez.
+ *   Sem subida no plano → propõe ~10% abaixo (v1.51.0): ligada se alguma série ficou abaixo da faixa; senão, desligada.
+ * - Carga mista (60, 60, 70): não sobe; o salto só vale com todas as séries na mesma carga.
  * - Doeu acima do limite neste exercício na última vez, ou a região não voltou ao normal na manhã seguinte → ~10% abaixo.
  * - Aquecimento e volta à calma: nenhuma proposta de carga ou corte.
  * - Dor acima do limite: o que carrega a região troca pelo substituto do plano ou por um parecido, nunca vetado nem
@@ -166,7 +170,7 @@ export function coachChanges(p: CoachInput): CoachChange[] {
     const top = Math.max(...last.map((s) => s.kg!));
     const { step, up } = loadStep(top, p.loads?.(ex.name) ?? [], e?.equipment);
     const days = p.days?.(ex.name) ?? 0;
-    const kgChange = (kg: number, from: number, why: Extract<CoachChange, { type: "kg" }>["why"]) => out.push({ id: `kg:${i}`, type: "kg", exOrder: i, name: ex.name, kg, from, why, ...(why === "back" && { days }) });
+    const kgChange = (kg: number, from: number, why: Extract<CoachChange, { type: "kg" }>["why"]) => out.push({ id: `kg:${i}`, type: "kg", exOrder: i, name: ex.name, kg, from, why, ...(why === "back" && { days }), ...((why === "up" ? last.every((s) => s.auto) : why === "fail" && last.every((s) => s.reps! >= range[0])) && { unsure: true }) });
     const planned = work.map((s) => s.kg).filter((k): k is number => k != null);
     const plan = planned.length ? Math.max(...planned) : null;
     if (days >= GAP_DAYS) {
@@ -181,10 +185,13 @@ export function coachChanges(p: CoachInput): CoachChange[] {
       if (kg >= base * 0.75) kgChange(kg, plan ?? top, p.light ? "light" : "hurt");
       return;
     }
+    // na falha há 2+ treinos com o plano pedindo reserva: a carga está pesada demais (num salto grande demais, só segura)
+    const ease = (from: number) => { const kg = lower(Math.min(top, from), step, 0.1); if (kg >= from * 0.75) kgChange(kg, from, "fail"); };
     if (plan != null) {
       // o plano manda; num dia ruim, volta para a carga da última vez se o plano pedir mais
       if (r === 0 && top < plan) kgChange(top, plan, "down");
       else if (top < plan && failing(p, ex.name, rx.rir)) kgChange(top, plan, "hold");
+      else if (failing(p, ex.name, rx.rir)) ease(plan);
       return;
     }
     if (r === 0) {
@@ -193,8 +200,9 @@ export function coachChanges(p: CoachInput): CoachChange[] {
       if (kg >= top * 0.75) kgChange(kg, top, "down");
       return;
     }
+    if (failing(p, ex.name, rx.rir)) return ease(top);
     const rirLo = rirMin(rx.rir);
-    const hit = last.length >= work.length && last.every((s) => s.reps! >= range[1] && (s.rir == null || Number.isNaN(rirLo) || s.rir >= rirLo));
+    const hit = last.length >= work.length && last.every((s) => top - s.kg! < 1 && s.reps! >= range[1] && (s.rir == null || Number.isNaN(rirLo) || s.rir >= rirLo));
     if (!hit || r < 2 || rx.deload || (p.checkin.idle ?? 0) >= 5 || days >= 14) return;
     // com a carga nova, a série mais fraca ainda chega perto do mínimo da faixa?
     const weakest = Math.min(...last.map((s) => e1rm(s.kg!, s.reps!, s.rir)));
@@ -241,7 +249,7 @@ export interface NextTarget { name: string; kg: number | null; reps: (number | s
 /** O que buscar na próxima vez deste treino, num dia normal: a mesma conta do treinador, com o treino que acabou de ser feito. */
 export function nextTargets(p: Omit<CoachInput, "checkin">): NextTarget[] {
   const input = { ...p, checkin: { energy: 1, sleep: 1 } as CheckIn };
-  const changes = coachChanges(input).filter((c) => c.type === "kg" || c.type === "rep");
+  const changes = coachChanges(input).filter((c) => (c.type === "kg" && !c.unsure) || c.type === "rep") as Extract<CoachChange, { type: "kg" | "rep" }>[];
   const goals = setGoals({ ...input, changes });
   return p.day.exercises.flatMap((ex, i) => {
     const last = (p.last(ex.name) ?? []).filter((s) => (s.reps ?? 0) > 0);
@@ -259,7 +267,7 @@ export function nextTargets(p: Omit<CoachInput, "checkin">): NextTarget[] {
 
 /** Cada mudança em uma frase, sempre em português (vai para o relatório do Claude; a tela usa `changeLabel`). */
 export function changeText(c: CoachChange): string {
-  if (c.type === "kg") return `${c.name}: ${fmt(c.from)} → ${fmt(c.kg)} kg (${c.why === "up" ? "bateu o topo da faixa" : c.why === "back" ? `${c.days} dias sem fazer` : c.why === "hold" ? "2 treinos seguidos na falha" : c.why === "light" ? "semana leve" : c.why === "hurt" ? "doeu na última vez" : "dia ruim"})`;
+  if (c.type === "kg") return `${c.name}: ${fmt(c.from)} → ${fmt(c.kg)} kg (${c.why === "up" ? "bateu o topo da faixa" : c.why === "back" ? `${c.days} dias sem fazer` : c.why === "hold" ? "2 treinos seguidos na falha, segura a carga" : c.why === "fail" ? "2 treinos seguidos na falha com o plano pedindo reserva" : c.why === "light" ? "semana leve" : c.why === "hurt" ? "doeu na última vez" : "dia ruim"})`;
   if (c.type === "rep") return `${c.name}: ${fmt(c.kg)} kg, meta ${c.reps.join(", ")} (o próximo peso, ${fmt(c.next)} kg, é um salto grande)`;
   if (c.type === "cut") return `${c.name}: ${c.from} → ${c.to} séries (${c.min ? `para caber em ${c.min} min` : c.light ? "semana leve" : "dia ruim"})`;
   if (c.type === "swap") return `${c.name} → ${c.to} (dor: ${c.area})`;
@@ -273,10 +281,12 @@ export const goalText = (g: SetGoal) => `${g.name}: meta ${g.reps.join(", ")}${g
 export function changeLabel(c: CoachChange): [string, ...(string | number)[]] {
   if (c.type === "kg" && c.why === "back") return ["{0} → {1} kg: {2} dias sem fazer, volta mais leve", fmt(c.from), fmt(c.kg), c.days ?? 0];
   if (c.type === "kg" && c.why === "hold") return ["{0} → {1} kg: 2 treinos seguidos na falha, segure a carga", fmt(c.from), fmt(c.kg)];
+  if (c.type === "kg" && c.why === "fail") return [c.unsure ? "{0} → {1} kg: 2 treinos seguidos na falha. Ligue se está pesado demais" : "{0} → {1} kg: 2 treinos seguidos na falha e abaixo da faixa de reps", fmt(c.from), fmt(c.kg)];
   if (c.type === "kg" && c.why === "light") return ["{0} → {1} kg: semana leve", fmt(c.from), fmt(c.kg)];
   if (c.type === "kg" && c.why === "hurt") return ["{0} → {1} kg: doeu na última vez, vai mais leve", fmt(c.from), fmt(c.kg)];
   if (c.type === "cut" && c.light) return ["{0} → {1} séries: semana leve", c.from, c.to];
   if (c.type === "rep") return ["Mantém {0} kg e busca {1} reps: o próximo peso ({2} kg) é um salto grande", fmt(c.kg), c.reps.join(", "), fmt(c.next)];
+  if (c.type === "kg" && c.unsure) return ["{0} → {1} kg: ligue se você fez mesmo todas as reps da última vez", fmt(c.from), fmt(c.kg)];
   if (c.type === "kg") return c.why === "up" ? ["{0} → {1} kg: na última vez bateu o topo da faixa", fmt(c.from), fmt(c.kg)] : ["{0} → {1} kg: dia ruim, carga mais leve", fmt(c.from), fmt(c.kg)];
   if (c.type === "cut" && c.min) return ["{0} → {1} séries: para caber em {2} min", c.from, c.to, c.min];
   if (c.type === "skip" && c.min) return ["Fica de fora hoje: para caber em {0} min", c.min];
@@ -312,9 +322,10 @@ export function workHistory(sessions: readonly HistSession[], sets: Parameters<t
     },
     sore: [...areas].filter(([, s]) => (s.painAfter === "same" || s.painAfter === "worse") && daysBetween(s.date, today) <= 7).map(([area, s]) => ({ area, days: daysBetween(s.date, today) })),
     fails: (name: string) => {
-      const bySession = new Map<string, number[]>();
-      for (const x of sets) if (x.exercise === name && x.rir != null && dates.has(x.sessionId)) bySession.set(x.sessionId, [...(bySession.get(x.sessionId) ?? []), x.rir]);
-      const recent = sessions.filter((s) => bySession.has(s.id)).sort((a, b) => b.startedAt - a.startedAt).map((s) => bySession.get(s.id)!);
+      const bySession = new Map<string, (number | null)[]>();
+      for (const x of sets) if (x.exercise === name && dates.has(x.sessionId)) bySession.set(x.sessionId, [...(bySession.get(x.sessionId) ?? []), x.rir ?? null]);
+      // série sem RIR não conta como falha; treino sem nenhum RIR não diz nada
+      const recent = sessions.filter((s) => bySession.get(s.id)?.some((x) => x != null)).sort((a, b) => b.startedAt - a.startedAt).map((s) => bySession.get(s.id)!);
       const ok = recent.findIndex((r) => r.filter((x) => x === 0).length < r.length / 2);
       return ok < 0 ? recent.length : ok;
     },
@@ -324,7 +335,7 @@ export function workHistory(sessions: readonly HistSession[], sets: Parameters<t
 }
 
 /** "Última vez" de cada exercício a partir dos treinos finalizados (séries de trabalho feitas, em ordem). */
-export function lastWorkOf(sessions: readonly { id: string; startedAt: number }[], sets: readonly { sessionId: string; exercise: string; setIndex: number; kg: number | null; reps: number | null; rir?: number | null }[]): (name: string) => LastWork | undefined {
+export function lastWorkOf(sessions: readonly { id: string; startedAt: number }[], sets: readonly { sessionId: string; exercise: string; setIndex: number; kg: number | null; reps: number | null; rir?: number | null; auto?: boolean }[]): (name: string) => LastWork | undefined {
   const when = new Map(sessions.map((s) => [s.id, s.startedAt]));
   const best = new Map<string, { at: number; sid: string }>();
   for (const x of sets) {

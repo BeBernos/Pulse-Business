@@ -6,7 +6,8 @@ import { Icon } from "../components/Icon";
 import { MotionView } from "../components/MotionView";
 import { AsyncButton, Empty, PlateChips, Sheet, toast, toastError, toastUndo } from "../components/ui";
 import { GestureList } from "../components/GestureList";
-import { activeSession, addExerciseToSession, addSet, db, deleteSession, lastPerformance, removeExerciseFromSession, reorderSessionExercises, restoreSessionExercise, setSetting, setSkipped, type Exercise, type SetEntry } from "../db";
+import { db, setSetting, type Exercise, type SetEntry } from "../db";
+import { activeSession, addExerciseToSession, addSet, deleteSession, lastPerformance, removeExerciseFromSession, reorderSessionExercises, restoreSessionExercise, setSkipped } from "../sessions";
 import { useAccent, useActivePlan, useNow, useRestrictions, useSettings, useToday, useWakeLock } from "../hooks";
 import { defaultsFor, moveItem } from "../lib/builder";
 import { fmtShort } from "../lib/calendar";
@@ -20,7 +21,8 @@ import { OfflineMark } from "../components/OfflinePill";
 import { go, href } from "../router";
 import { tr } from "../i18n";
 import { Term } from "../components/Term";
-import { useRestTimer, RestTimer } from "./workout/restTimer";
+import { closeKeyboard } from "../lib/viewport";
+import { useRestTimer, RestTimer, type RestState } from "./workout/restTimer";
 import { type SwipeNav, useSwipeDeck } from "./workout/swipeDeck";
 import { ProgressDot, CardioPanel, setInFocus, SetFocus, SetTable } from "./workout/sets";
 import { SwapSheet, NoteSheet, cardioDone, FinishSheet, PainHere } from "./workout/sheets";
@@ -34,7 +36,7 @@ const BLOCK_LABEL = { warmup: "Aquecimento", main: "Treino", cooldown: "Volta à
 
 export function Workout() {
   const today = useToday();
-  const session = useLiveQuery(activeSession, []);
+  const session = useLiveQuery(async () => (await activeSession()) ?? null, []);
   const sets = useLiveQuery(async () => (session ? db.sets.where({ sessionId: session.id }).toArray() : []), [session?.id]);
   const settings = useSettings();
   const restrictions = useRestrictions(useActivePlan());
@@ -60,7 +62,6 @@ export function Workout() {
   const [adding, setAdding] = useState(false);
   const [timerSheet, setTimerSheet] = useState(false);
   const [noteFor, setNoteFor] = useState<SetEntry | null>(null);
-  const [removeEx, setRemoveEx] = useState<number | null>(null);
   const [moreFor, setMoreFor] = useState<number | null>(null);
   const [painFor, setPainFor] = useState<number | null>(null);
   const [howFor, setHowFor] = useState<number | null>(null);
@@ -111,6 +112,7 @@ export function Workout() {
 
   const startRest = useCallback((sec: number, label: string, setId?: string) => {
     if (sec <= 0) return;
+    closeKeyboard();
     setRest({ endsAt: Date.now() + sec * 1000, total: sec, label, setId });
   }, [setRest]);
 
@@ -132,9 +134,12 @@ export function Workout() {
   const noRir = settings?.focus === "pilates";
   const groups = supersetGroups(session.exercises);
 
+  /** Meta de reps por série do treinador (só no exercício em que ela foi calculada). */
+  const goalOf = (i: number) => session!.checkin?.goals?.find((g) => g.name === session!.exercises[i].name);
   /** O que a série mostra e o "Concluir" grava quando não foi digitada (kg, reps e RIR: `fillWithLast`). */
-  const fill = (s: SetEntry) => fillWithLast(byEx.get(s.exOrder) ?? [], s, previous?.get(session!.exercises[s.exOrder].name) ?? []);
-  const done = (s: SetEntry) => doneSet(byEx.get(s.exOrder) ?? [], s, previous?.get(session!.exercises[s.exOrder].name) ?? []);
+  const fillArgs = (s: SetEntry) => [byEx.get(s.exOrder) ?? [], s, previous?.get(session!.exercises[s.exOrder].name) ?? [], goalOf(s.exOrder)?.reps] as const;
+  const fill = (s: SetEntry) => fillWithLast(...fillArgs(s));
+  const done = (s: SetEntry) => doneSet(...fillArgs(s));
 
   const isDone = (i: number) => {
     const l = (byEx.get(i) ?? []).filter((s) => s.kind === "work" || s.mode);
@@ -145,7 +150,9 @@ export function Workout() {
     try {
       const ex = session!.exercises[i];
       await setSkipped(session!, i, !ex.skipped);
-      if (!ex.skipped) { const n = pendingAfter(session!.exercises, sets!, i); if (n >= 0) goTo(n); }
+      if (ex.skipped) return;
+      if (i === current) { const n = pendingAfter(session!.exercises, sets!, i); if (n >= 0) goTo(n); }
+      toastUndo(tr("{0} fora de hoje", ex.name), () => setSkipped(session!, i, false));
     } catch (e) {
       toastError(e);
     }
@@ -158,6 +165,7 @@ export function Workout() {
 
   /** `extra` = o botão "+1 rep": conclui com uma repetição a mais que a mostrada. */
   async function toggleSet(stale: SetEntry, extra = 0) {
+    closeKeyboard(); // antes de o campo sumir da tela: senão o iPhone deixa a barra do descanso no meio
     try {
       // lê a série do banco: o número digitado por último pode ter sido gravado agora (ao sair do campo)
       const s = (await db.sets.get(stale.id)) ?? stale;
@@ -178,6 +186,13 @@ export function Workout() {
       const did = done(s);
       if (extra && did.reps != null) Object.assign(did, { reps: did.reps + extra, auto: undefined });
       const { kg, reps, rir } = did;
+      // exercício sem histórico: sem reps não há série para gravar (contava como feita, em branco)
+      if (reps == null && !s.mode) {
+        toast(tr("Preencha as repetições (e a carga) antes de concluir"));
+        const [k, r] = document.querySelectorAll<HTMLInputElement>(`[data-ex="${s.exOrder}"] .sf-big input`);
+        (kg == null ? k : r)?.focus();
+        return;
+      }
       await db.sets.update(s.id, did);
       if (navigator.vibrate && settings?.vibrate) navigator.vibrate(30);
       if (s.kind === "work" && !s.mode && kg && reps && !stepOf(s.exOrder) && timedSeconds(s.targetReps) == null) celebrate(ex.name, s.id, e1rm(kg, reps, rir)).catch(() => {});
@@ -194,8 +209,9 @@ export function Workout() {
       }
       if (next === s.exOrder) return startRest(pause, ex.name);
       setOpenIdx(null);
-      startRest(pause, next >= 0 ? tr("Próximo: {0}", session!.exercises[next].name) : tr("Último exercício feito"));
-      if (next >= 0) goTo(next);
+      if (next < 0) return setRest(null); // última série do treino: nada para esperar
+      startRest(pause, tr("Próximo: {0}", session!.exercises[next].name));
+      goTo(next);
     } catch (e) {
       toastError(e);
     }
@@ -203,20 +219,21 @@ export function Workout() {
 
   /** Recorde na hora: a série bateu o melhor 1RM estimado do exercício (de sempre; a 1ª vez não conta). */
   async function celebrate(name: string, setId: string, now1: number) {
-    const others = await db.sets.where("exercise").equals(name).filter((x) => x.id !== setId && x.done && x.kind === "work" && !x.mode && timedSeconds(x.targetReps) == null).toArray();
+    const others = (await db.sets.where("exercise").equals(name).toArray()).filter((x) => x.id !== setId && x.done && x.kind === "work" && !x.mode && timedSeconds(x.targetReps) == null);
     const best = Math.max(0, ...others.map((x) => e1rm(x.kg ?? 0, x.reps ?? 0, x.rir)));
     if (best <= 0 || now1 <= best + 0.05) return;
     if (navigator.vibrate && settings?.vibrate) navigator.vibrate([60, 60, 60, 60, 180]);
     toast(tr("🏆 Recorde em {0}: 1RM estimado {1} kg (antes {2})", name, fmtKg(Math.round(now1 * 10) / 10), fmtKg(Math.round(best * 10) / 10)));
   }
 
-  /** Deslizar para remover: sai na hora e o aviso oferece "Desfazer" (séries feitas voltam junto). */
+  /** Remover: só o que a pessoa acrescentou é apagado (com "Desfazer"); o que é do plano fica "fora de hoje" e pode voltar. */
   async function removeWithUndo(i: number) {
     try {
       const ex = session!.exercises[i];
+      if (!ex.added) return await toggleSkip(i);
       const snap = await db.sets.where({ sessionId: session!.id }).filter((x) => x.exOrder === i).toArray();
       await removeExerciseFromSession(session!, i);
-      if (openIdx != null && openIdx > i) setOpenIdx(openIdx - 1);
+      if (openIdx != null && openIdx >= i) setOpenIdx(openIdx > i ? openIdx - 1 : null);
       toastUndo(tr("{0} removido", ex.name), () => restoreSessionExercise(session!.id, i, ex, snap).then(() => setOpenIdx(null)));
     } catch (e) {
       toastError(e);
@@ -230,15 +247,33 @@ export function Workout() {
         await addExerciseToSession(session!, e.name, { sets: d.sets, reps: d.reps, restSec: settings?.defaultRest ?? d.restSec, rir: d.rir, perSide: d.perSide });
       }
       goTo(session!.exercises.length);
-      toast(`${picked[0]?.name ?? tr("Exercício")} adicionado`);
+      toast(tr("{0} adicionado", picked[0]?.name ?? tr("Exercício")));
     } catch (e) {
       toastError(e);
     }
   }
 
+  // cronômetro de um passo do aquecimento: o botão do fim leva ao outro lado, à próxima série ou ao próximo item com tempo
+  const stepNext = (() => {
+    const st = rest?.step;
+    if (!st || !rest) return undefined;
+    const secsOf = (i: number) => timedTarget((byEx.get(i) ?? [])[0]?.targetReps ?? "") ?? 0;
+    if (!rest.setId) return { label: tr("Próxima série · {0} s", secsOf(st.i)), run: () => startStep(st.i, st.setId) };
+    if (!st.last) return { label: tr("Outro lado · {0} s", secsOf(st.i)), run: () => startStep(st.i, rest.setId, 2) };
+    const pending = (byEx.get(st.i) ?? []).find((s) => s.kind === "work" && !s.done && s.id !== rest.setId);
+    if (pending) return { label: tr("Próxima série · {0} s", secsOf(st.i)), run: () => startStep(st.i, pending.id) };
+    return undefined;
+  })();
+
   // descanso em tela cheia: o que vem depois (a série da vez do exercício atual)
   const afterRest = (() => {
     if (current == null || !session.exercises[current]) return undefined;
+    // no aquecimento, o próximo item por fazer (o que está no cronômetro já aparece em cima)
+    if (rest?.step) {
+      const b = session.exercises[rest.step.i].block;
+      const n = session.exercises.findIndex((e, i) => i > rest.step!.i && e.block === b && !isDone(i));
+      return n >= 0 ? { name: session.exercises[n].name, set: String((byEx.get(n) ?? [])[0]?.targetReps ?? "") } : undefined;
+    }
     const ex = session.exercises[current];
     const list = byEx.get(current) ?? [];
     const f = setInFocus(list, null);
@@ -270,7 +305,6 @@ export function Workout() {
     const now = session.pains?.find((p) => p.exercise === name);
     return now ? { ...now, date: session.date } : hurts?.(name);
   };
-  const goalOf = (i: number) => { const ex = session.exercises[i]; return session.checkin?.goals?.find((g) => g.name === ex.name); };
   // numeração dos exercícios sem o aquecimento/volta à calma (que viram uma etapa só)
   const mains = session.exercises.map((_, i) => i).filter((i) => !stepOf(i));
   const firstMain = session.exercises.findIndex((e, i) => !stepOf(i) && e.block !== "warmup");
@@ -283,6 +317,32 @@ export function Workout() {
       await db.transaction("rw", db.sets, () => Promise.all(list.map((s) =>
         all ? db.sets.update(s.id, { done: false, completedAt: undefined }) : s.done ? 0 : db.sets.update(s.id, { done: true, completedAt: Date.now(), ...fill(s) }))));
       if (!all && navigator.vibrate && settings?.vibrate) navigator.vibrate(30);
+    } catch (e) {
+      toastError(e);
+    }
+  }
+
+  /** Cronômetro de um item do aquecimento: conta a série (e os dois lados), descansa entre as séries e marca sozinho. */
+  function startStep(i: number, id?: string, side = 1) {
+    const ex = session!.exercises[i];
+    const list = (byEx.get(i) ?? []).filter((s) => s.kind === "work");
+    const s = list.find((x) => x.id === id) ?? list.find((x) => !x.done);
+    const sec = s && timedTarget(s.targetReps);
+    if (!s || !sec) return setRest(null);
+    const sub = [list.length > 1 && tr("Série {0} de {1}", list.indexOf(s) + 1, list.length), ex.perSide && tr("Lado {0} de 2", side)].filter(Boolean).join(" · ");
+    setRest({ endsAt: Date.now() + sec * 1000, total: sec, label: ex.name, setId: s.id, step: { i, side, sub, last: !ex.perSide || side === 2 } });
+  }
+
+  /** O tempo acabou: grava os segundos; num passo do aquecimento, também marca a série e emenda o descanso. */
+  async function timedDone(r: RestState) {
+    try {
+      if (!r.step) { await db.sets.update(r.setId!, { reps: r.total, auto: false }); return; }
+      if (!r.step.last) return;
+      await db.sets.update(r.setId!, { reps: r.total, done: true, completedAt: Date.now(), auto: undefined });
+      const { i } = r.step;
+      const next = (await db.sets.where({ sessionId: session!.id }).filter((s) => s.exOrder === i && !s.done && s.kind === "work").sortBy("setIndex"))[0];
+      const sec = session!.exercises[i].restSec;
+      if (next && sec > 0) setRest({ endsAt: Date.now() + sec * 1000, total: sec, label: session!.exercises[i].name, step: { i, side: 1, sub: "", last: false, setId: next.id } });
     } catch (e) {
       toastError(e);
     }
@@ -372,7 +432,7 @@ export function Workout() {
                     {ex.plannedName !== ex.name && <span className="tag">{tr("substituto")}</span>}
                     {ex.priority && <span className="tag outline">{tr("prioridade")}</span>}
                     {ex.restricted && <span className={`tag ${ex.restricted === "vetoed" ? "danger" : "warn"}`}>{ex.restricted === "vetoed" ? tr("vetado") : tr("suspenso")}</span>}
-                    {ex.skipped && !ex.restricted && <span className="tag">{tr("pulado")}</span>}
+                    {ex.skipped && !ex.restricted && <span className="tag">{tr("fora de hoje")}</span>}
                   </div>
                   <h2>{ex.name}</h2>
                   {coachLine(i) && <div className="ex-coach">{coachLine(i)}</div>}
@@ -392,7 +452,7 @@ export function Workout() {
                     {ex.plannedName !== ex.name && <span className="tag">{tr("substituto")}</span>}
                     {ex.priority && <span className="tag outline">{tr("prioridade")}</span>}
                     {ex.restricted && <span className={`tag ${ex.restricted === "vetoed" ? "danger" : "warn"}`}>{ex.restricted === "vetoed" ? tr("vetado") : tr("suspenso")}</span>}
-                    {ex.skipped && !ex.restricted && <span className="tag">{tr("pulado")}</span>}
+                    {ex.skipped && !ex.restricted && <span className="tag">{tr("fora de hoje")}</span>}
                   </div>
                 </div>
                 {!open && <span className="chev"><Icon name="chevron" size={18} /></span>}
@@ -402,8 +462,8 @@ export function Workout() {
               {open && (
                 <div className="ex-body">
                   {showMove && active && (
-                    <div className={`wk-focus${doneCount ? " mini" : ""}`}>
-                      <div className="fig fig-view"><MotionView name={ex.name} group={info?.group} muscles={info?.muscles} aspect={1.6} height3d={doneCount ? 130 : 200} /></div>
+                    <div className={`wk-focus${doneCount || ex.handle || ex.superset ? " mini" : ""}`}>
+                      <div className="fig fig-view"><MotionView name={ex.name} group={info?.group} muscles={info?.muscles} aspect={1.6} /></div>
                     </div>
                   )}
                   {g && !inGroupBlock && (
@@ -477,7 +537,7 @@ export function Workout() {
             <button className="nx-row" onClick={() => { setOpenIdx(i); setPick(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
               {thumb(i)}
               <span className="grow nx-name">{ex.name}</span>
-              <span className="small muted num">{ex.skipped ? tr("pulado") : ex.kind === "cardio" ? tr("Cardio") : d > 0 ? tr("{0}/{1} séries", d, l.length) : `${l.length} ${tr("séries")}`}</span>
+              <span className="small muted num">{ex.kind === "cardio" ? tr("Cardio") : d > 0 ? tr("{0}/{1} séries", d, l.length) : `${l.length} ${tr("séries")}`}</span>
             </button>
           );
         };
@@ -499,9 +559,9 @@ export function Workout() {
                   <div key={`${i}-${ex.name}`} className={`mob-step${on ? " on" : ""}${ex.skipped ? " skipped" : ""}`}>
                     <button className="mob-tick" onClick={() => toggleStepItem(i)} aria-pressed={on}>
                       <b className="num">{on && !ex.skipped ? "✓" : j + 1}</b>
-                      <span>{ex.name}<small>{ex.skipped ? tr("pulado") : [l.length > 1 && `${l.length} ×`, reps, ex.perSide && tr("cada lado")].filter(Boolean).join(" ")}</small></span>
+                      <span>{ex.name}<small>{ex.skipped ? tr("pulado") : [l.length > 1 && `${l.length} ×`, reps, ex.perSide && tr("cada lado"), !on && l.some((s) => s.done) && `· ${tr("{0} de {1}", l.filter((s) => s.done).length, l.length)}`].filter(Boolean).join(" ")}</small></span>
                     </button>
-                    {secs && !on ? <button className="tag accent" onClick={() => startRest(secs, ex.name, l.find((s) => !s.done)?.id)}><Icon name="stopwatch" size={12} /> {secs} {tr("s")}</button> : null}
+                    {secs && !on ? <button className="tag accent" onClick={() => startStep(i)}><Icon name="stopwatch" size={12} /> {secs} {tr("s")}</button> : null}
                     <button className="mob-fig" onClick={() => setHowFor(i)} aria-label={tr("Ver o movimento de {0}", ex.name)}>
                       <ExThumb name={ex.name} size={44} group={info?.group} muscles={info?.muscles} />
                     </button>
@@ -523,11 +583,12 @@ export function Workout() {
         const expand = (i: number) => { const b = stepOf(i); return b ? stepMembers(b) : [i]; };
         const rest = (cur == null ? order : [...order.slice(cur + 1), ...order.slice(0, cur)]).filter((i) => !block.includes(i) && head(i));
         const upNext = rest.filter((i) => !unitDone(i));
-        const finished = rest.filter(unitDone);
+        const out = rest.filter((i) => !stepOf(i) && session.exercises[i].skipped);
+        const finished = rest.filter((i) => unitDone(i) && !out.includes(i));
         const g0 = cur != null ? groups[cur] : null;
         return (
           <div className="stack">
-            {(notes.length > 0 || (session.checkin?.changes?.length ?? 0) > 0) && cur != null && (curStep === "warmup" || cur === firstMain) && (
+            {(notes.length > 0 || (session.checkin?.changes?.length ?? 0) > 0) && cur != null && (curStep === "warmup" || (cur === firstMain && !session.exercises.some((_, i) => stepOf(i) === "warmup"))) && (
               <div className="coach">
                 <div className="tiny muted">{tr("Leitura do treinador")}</div>
                 {notes.map((n) => <div key={n[0]} className="small">{tr(...n)}</div>)}
@@ -549,20 +610,32 @@ export function Workout() {
                 <Icon name="chevron" />
               </button>
             )}
-            {upNext.length > 0 && <div className="row between" style={{ margin: "8px 2px 0", gap: 8 }}><span className="nx-h">{tr("A seguir")}</span><span className="tiny dim">{tr("segure para mudar a ordem · deslize para remover")}</span></div>}
+            {upNext.length > 0 && <div className="row between" style={{ margin: "8px 2px 0", gap: 8 }}><span className="nx-h">{tr("A seguir")}</span><span className="tiny dim">{tr("segure para mudar a ordem · deslize para tirar")}</span></div>}
             <div className="group gl-group nx-list"><GestureList
               items={upNext}
               keyOf={(i) => `${session.exercises[i].name}#${i}`}
               render={item}
+              delLabel={tr("Tirar de hoje")}
               onDelete={(k) => (stepOf(upNext[k]) ? toast(tr("Abra o aquecimento para tirar um item")) : removeWithUndo(upNext[k]))}
               onMove={(from, to) => {
                 // ordem nova: feitos, o atual e "a seguir" na ordem escolhida (as séries vão junto; a etapa de mobilidade inteira)
-                const order = [...finished.flatMap(expand).sort((a, b) => a - b), ...block, ...moveItem(upNext, from, to).flatMap(expand)];
+                const order = [...finished.concat(out).flatMap(expand).sort((a, b) => a - b), ...block, ...moveItem(upNext, from, to).flatMap(expand)];
                 reorderSessionExercises(session, order).then(() => { if (cur != null) setOpenIdx(order.indexOf(cur)); }).catch(toastError);
               }}
             /></div>
             {finished.length > 0 && <div className="nx-h" style={{ margin: "8px 2px 0" }}>{tr("Feitos")}</div>}
-            <div className="group gl-group nx-list"><GestureList items={finished} keyOf={(i) => `${session.exercises[i].name}#${i}`} render={item} onDelete={(k) => (stepOf(finished[k]) ? toast(tr("Abra o aquecimento para tirar um item")) : removeWithUndo(finished[k]))} /></div>
+            <div className="group gl-group nx-list"><GestureList items={finished} keyOf={(i) => `${session.exercises[i].name}#${i}`} render={item} /></div>
+            {out.length > 0 && <div className="nx-h" style={{ margin: "8px 2px 0" }}>{tr("Fora de hoje")}</div>}
+            {out.length > 0 && (
+              <div className="group nx-list">
+                {out.map((i) => (
+                  <div key={`${session.exercises[i].name}#${i}`} className="row nx-out">
+                    <div className="grow" style={{ minWidth: 0 }}>{item(i)}</div>
+                    <button className="btn sm" onClick={() => toggleSkip(i)}>{tr("Pôr de volta")}</button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         );
       })()}
@@ -585,7 +658,8 @@ export function Workout() {
         onChange={setRest}
         vibrate={settings?.vibrate ?? true}
         sound={settings?.sound ?? true}
-        onTimedDone={(setId, secs) => db.sets.update(setId, { reps: secs, auto: false }).catch(toastError)}
+        onTimedDone={timedDone}
+        onNext={stepNext}
         full
         after={afterRest}
       />
@@ -606,7 +680,7 @@ export function Workout() {
       </Sheet>
 
       <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)}>
-        {swapFor !== null && <SwapSheet session={session} exOrder={swapFor} library={library ?? []} blocked={(n) => !!restrictionFor(restrictions, n, session.date)} onDone={() => setSwapFor(null)} />}
+        {swapFor !== null && <SwapSheet session={session} exOrder={swapFor} library={library ?? []} blocked={(n) => !!restrictionFor(restrictions, n, session.date)} onDone={() => { const i = swapFor; setSwapFor(null); goTo(i); }} />}
       </Sheet>
 
       <Sheet open={noteFor !== null} onClose={() => setNoteFor(null)}>
@@ -617,7 +691,7 @@ export function Workout() {
         {howFor !== null && session.exercises[howFor] && (
           <div className="stack">
             <div className="title-md">{session.exercises[howFor].name}</div>
-            {stepOf(howFor) && <div className="motion-card inline"><MotionView name={session.exercises[howFor].name} group={lib.get(session.exercises[howFor].name)?.group} muscles={lib.get(session.exercises[howFor].name)?.muscles} aspect={1.6} height3d={240} /></div>}
+            {stepOf(howFor) && <div className="motion-card inline"><MotionView name={session.exercises[howFor].name} group={lib.get(session.exercises[howFor].name)?.group} muscles={lib.get(session.exercises[howFor].name)?.muscles} aspect={1.6} /></div>}
             <Suspense fallback={null}><HowTo name={session.exercises[howFor].name} /></Suspense>
           </div>
         )}
@@ -636,13 +710,13 @@ export function Workout() {
                 return <>
                   {!ex.skipped && ex.kind !== "cardio" && <button className="item" onClick={() => { setMoreFor(null); addSet(session, i).catch(toastError); }}><Icon name="plus" size={18} /><div className="grow t" style={{ textAlign: "left" }}>{tr("Adicionar série")}</div></button>}
                   {f && ex.kind !== "cardio" && <button className="item" onClick={() => { setMoreFor(null); setNoteFor(f); }}><Icon name="edit" size={18} /><div className="grow t" style={{ textAlign: "left" }}>{tr("Nota ou remover série")}</div></button>}
-                  <button className="item" onClick={() => { setMoreFor(null); toggleSkip(i); }}><Icon name="skip" size={18} /><div className="grow t" style={{ textAlign: "left" }}>{ex.skipped ? tr("Fazer") : tr("Pular")}</div></button>
+                  <button className="item" onClick={() => { setMoreFor(null); toggleSkip(i); }}><Icon name="skip" size={18} /><div className="grow t" style={{ textAlign: "left" }}>{ex.skipped ? tr("Pôr de volta") : tr("Tirar de hoje")}</div></button>
                   {!ex.skipped && ex.kind !== "cardio" && <button className="item" onClick={() => { setMoreFor(null); setPainFor(i); }}><Icon name="alert" size={18} /><div className="grow t" style={{ textAlign: "left" }}>{tr("Doeu aqui")}</div></button>}
                   <button className="item" onClick={() => { setMoreFor(null); toggleMove(); }}><Icon name="play" size={18} /><div className="grow t" style={{ textAlign: "left" }}>{showMove ? tr("Esconder figura") : tr("Mostrar figura")}</div></button>
                 </>;
               })()}
               <a className="item" href={href("exercicio", session.exercises[moreFor].name)}><Icon name="history" size={18} /><div className="grow t">{tr("Histórico do exercício")}</div><Icon name="chevron" size={16} /></a>
-              <button className="item" style={{ color: "var(--danger)" }} onClick={() => { const i = moreFor; setMoreFor(null); setRemoveEx(i); }}><Icon name="trash" size={18} /><div className="grow t" style={{ textAlign: "left" }}>{tr("Remover exercício")}</div></button>
+              {session.exercises[moreFor].added && <button className="item" style={{ color: "var(--danger)" }} onClick={() => { const i = moreFor; setMoreFor(null); removeWithUndo(i); }}><Icon name="trash" size={18} /><div className="grow t" style={{ textAlign: "left" }}>{tr("Remover exercício")}</div></button>}
             </div>
           </div>
         )}
@@ -650,20 +724,6 @@ export function Workout() {
 
       <Sheet open={painFor !== null} onClose={() => setPainFor(null)}>
         {painFor !== null && session.exercises[painFor] && <PainHere session={session} name={session.exercises[painFor].name} onDone={() => setPainFor(null)} />}
-      </Sheet>
-
-      <Sheet open={removeEx !== null} onClose={() => setRemoveEx(null)} footer={
-        <>
-          <AsyncButton className="btn danger block" busyLabel={tr("Removendo…")} onClick={async () => { await removeExerciseFromSession(session, removeEx!); setRemoveEx(null); setOpenIdx(null); toast(tr("Exercício removido do treino")); }}>{tr("Remover do treino")}</AsyncButton>
-          <button className="btn ghost block" onClick={() => setRemoveEx(null)}>{tr("Cancelar")}</button>
-        </>
-      }>
-        {removeEx !== null && session.exercises[removeEx] && (
-          <>
-            <div className="title-md">{tr("Remover")} {session.exercises[removeEx].name}?</div>
-            <p className="small muted">{tr("As séries dele neste treino serão apagadas. O plano não muda.")}</p>
-          </>
-        )}
       </Sheet>
 
       {finishing && <FinishSheet session={session} sets={sets} retro={retro} doneValues={done} onClose={() => setFinishing(false)} onDiscard={() => { setFinishing(false); setDiscarding(true); }} />}
@@ -689,7 +749,7 @@ function summaryOf(list: SetEntry[], perSide?: boolean): string {
   const reps = work.every((s) => s.targetReps === work[0].targetReps) ? `${work.length}×${work[0].targetReps || "?"}` : work.map((s) => s.targetReps).join("·");
   const kgs = work.map((s) => s.targetKg).filter((k): k is number => k != null);
   const top = kgs.length ? tr(" · {0} kg", fmtKg(Math.max(...kgs))) : "";
-  return `${reps}${perSide ? "/lado" : ""}${top}`;
+  return `${reps}${perSide ? tr("/lado") : ""}${top}`;
 }
 
 function Elapsed({ startedAt }: { startedAt: number }) {

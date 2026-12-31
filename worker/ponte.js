@@ -10,7 +10,9 @@
 // Nada aqui pode atrapalhar a sincronização: sem a ligação (testes, dev) ou com erro do outro lado,
 // só registra no log e segue.
 
-import { addDays, blockStatus, scheduledDay } from "../src/lib/calendar.ts";
+import { addDays, blockStatus, currentPlan } from "../src/lib/calendar.ts";
+import { LIBRARY } from "../src/lib/library.ts";
+import { queueInput, upcomingDays } from "../src/lib/queue.ts";
 
 // shortcut: login → pessoa escrito à mão (o Rafael entra como "rafa"); se entrar outra conta com login diferente, acrescentar aqui
 const PESSOA = { rafa: "rafael" };
@@ -96,17 +98,21 @@ export async function burnOps(DB, userId, person, ops) {
 // ---------- agenda de treino para a Mesa (item 4.1 do roadmap da Mesa) ----------
 // Próximos 21 dias do plano ativo: "1|HH:MM|Nome do treino" (dia de treino; HH:MM = horário do lembrete de treino, se houver)
 // ou "0" (descanso). A Mesa usa para treino/descanso do dia e o horário do pré/pós-treino.
+// O treino de cada dia vem da fila (`src/lib/queue.ts`), por isso também manda quando um treino é finalizado ou pulado.
 // Manda quando muda o plano, o plano ativo, o horário ou a pessoa, e no máximo uma vez por dia no resto.
 const AGENDA_DIAS = 21;
-const MEXE_NA_AGENDA = new Set(["activePlanId", "remindTime", "familyPerson"]);
+const MEXE_NA_AGENDA = new Set(["activePlanId", "remindTime", "familyPerson", "shortWeeks", "lightUntil"]);
 
 /** Os dias da agenda (função pura, testada). */
-export function agendaDoPlano(plan, hoje, hora) {
+export function agendaDoPlano(plan, hoje, hora, queue = { done: [] }) {
   const ops = [];
+  const fila = new Map(upcomingDays(plan, hoje, queue, AGENDA_DIAS).map((x) => [x.date, x.day]));
   for (let i = 0; i < AGENDA_DIAS; i++) {
     const day = addDays(hoje, i);
-    if (blockStatus(plan, day) !== "live") continue;
-    const d = scheduledDay(plan, day);
+    if (blockStatus(plan, day) !== "live" && !fila.has(day)) continue;
+    // já treinou hoje: vale o treino feito
+    const feito = i === 0 && queue.done.findLast((s) => s.date === day);
+    const d = feito ? { name: feito.dayName ?? feito.dayKey } : fila.get(day);
     ops.push({ kind: "pulse", day, v: d ? `1|${hora}|${d.name ?? d.key}` : "0" });
   }
   return ops;
@@ -116,16 +122,22 @@ export async function agendaOps(env, DB, userId, person, changes, now = Date.now
   if (!env.KV) return [];
   const hoje = new Date(now - 3 * 3600_000).toISOString().slice(0, 10); // dia em São Paulo
   const chave = `ponte-agenda:${userId}`;
-  const mexeu = changes.some((c) => c.t === "plans" || (c.t === "settings" && MEXE_NA_AGENDA.has(c.k)));
+  const mexeu = changes.some((c) => c.t === "plans" || c.t === "skips" || (c.t === "sessions" && (c.v == null || JSON.parse(c.v)?.status === "done")) || (c.t === "settings" && MEXE_NA_AGENDA.has(c.k)));
   if (!mexeu && (await env.KV.get(chave)) === hoje) return [];
   await env.KV.put(chave, hoje, { expirationTtl: 3 * 86_400 });
-  const { results } = await DB.prepare(`SELECT k, v FROM records WHERE user_id = ? AND t = 'settings' AND k IN ('activePlanId', 'remindTime') AND v IS NOT NULL`).bind(userId).all();
+  const { results } = await DB.prepare(`SELECT k, v FROM records WHERE user_id = ? AND t = 'settings' AND k IN ('activePlanId', 'remindTime', 'shortWeeks', 'lightUntil') AND v IS NOT NULL`).bind(userId).all();
   const s = Object.fromEntries(results.map((r) => [r.k, JSON.parse(r.v).value]));
   if (!s.activePlanId) return [];
-  const r = await DB.prepare(`SELECT v FROM records WHERE user_id = ? AND t = 'plans' AND k = ? AND v IS NOT NULL`).bind(userId, s.activePlanId).first();
-  const plan = r && JSON.parse(r.v).plan;
+  const planos = await DB.prepare(`SELECT v FROM records WHERE user_id = ? AND t = 'plans' AND v IS NOT NULL`).bind(userId).all();
+  const plan = currentPlan(planos.results.map((r) => JSON.parse(r.v)), s.activePlanId, hoje)?.plan;
   if (!plan) return [];
-  return agendaDoPlano(plan, hoje, /^\d{2}:\d{2}$/.test(s.remindTime ?? "") ? s.remindTime : "").map((o) => ({ ...o, person }));
+  const feitos = await DB.prepare(
+    `SELECT t, json_extract(v, '$.date') AS date, json_extract(v, '$.dayKey') AS dayKey, json_extract(v, '$.dayName') AS dayName, json_extract(v, '$.freestyle') AS freestyle
+     FROM records WHERE user_id = ? AND t IN ('sessions', 'skips') AND v IS NOT NULL AND (t = 'skips' OR json_extract(v, '$.status') = 'done') ORDER BY json_extract(v, '$.date'), json_extract(v, '$.startedAt')`,
+  ).bind(userId).all();
+  const rows = (t) => feitos.results.filter((x) => x.t === t);
+  const queue = queueInput({ sessions: rows("sessions"), skips: rows("skips") }, s.shortWeeks, s.lightUntil, LIBRARY);
+  return agendaDoPlano(plan, hoje, /^\d{2}:\d{2}$/.test(s.remindTime ?? "") ? s.remindTime : "", queue).map((o) => ({ ...o, person }));
 }
 
 export async function forward(env, person, ops) {

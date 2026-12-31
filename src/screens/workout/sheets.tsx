@@ -3,7 +3,8 @@ import { currentAccount } from "../../account";
 import { ExThumb } from "../../components/ExThumb";
 import { Icon } from "../../components/Icon";
 import { AsyncButton, Sheet, Stepper, toast, toastError } from "../../components/ui";
-import { db, finishSession, removeSet, swapExercise, type Exercise, type Pain, type Session, type SetEntry } from "../../db";
+import { db, type Exercise, type Pain, type Session, type SetEntry } from "../../db";
+import { finishSession, removeSet, setSkipped, swapExercise } from "../../sessions";
 import { restPush } from "../../push";
 import { syncNow } from "../../sync";
 import { useTrainingData } from "../../hooks";
@@ -11,7 +12,7 @@ import { personalRecords, strengthSets } from "../../lib/analytics";
 import { fmtShort } from "../../lib/calendar";
 import { avgRestSec, fmtDuration, fmtVolume, volume } from "../../lib/metrics";
 import { suggestSubstitutes } from "../../lib/substitutes";
-import { METRICS, type CardioMetric, type CardioValues } from "../../lib/cardio";
+import { MEASURED, METRICS, type CardioMetric, type CardioValues } from "../../lib/cardio";
 import { fmtKg, fmtMinutes, fmtRest } from "../../lib/prescription";
 import { PAIN_LIMIT } from "../../lib/insights";
 import { PainAreas } from "../../components/PainAreas";
@@ -65,9 +66,9 @@ export function NoteSheet({ set, canRemove, onDone }: { set: SetEntry; canRemove
   );
 }
 
-/** Cardio marcado como feito: o que não foi digitado fica com a meta do plano (tempo etc.). */
+/** Cardio marcado como feito: o que não foi digitado fica com a meta do plano (tempo etc.), menos o que só se mede (`MEASURED`). */
 export function cardioDone(s: SetEntry, target: Session["exercises"][number]["cardio"] = {}): Partial<SetEntry> {
-  const filled: CardioValues = { ...Object.fromEntries((Object.keys(METRICS) as CardioMetric[]).filter((k) => target[k] != null).map((k) => [k, target[k]])), ...s.cardio };
+  const filled: CardioValues = { ...Object.fromEntries((Object.keys(METRICS) as CardioMetric[]).filter((k) => target[k] != null && !MEASURED.includes(k)).map((k) => [k, target[k]])), ...s.cardio };
   return { done: true, completedAt: Date.now(), cardio: filled, reps: filled.min != null ? Math.round(filled.min) : null };
 }
 
@@ -90,6 +91,8 @@ export function FinishSheet({ session, sets, retro, doneValues, onClose, onDisca
   const unmarked = session.exercises
     .map((e, i) => ({ i, name: e.name, todo: sets.filter((s) => s.exOrder === i && !s.done && s.kind === "work") }))
     .filter((x) => x.todo.length && !session.exercises[x.i].skipped && !left.has(x.i));
+  // o que era do plano e saiu hoje: nada some sem aparecer aqui (24/12). Vetado/suspenso já estava fora de propósito.
+  const out = session.exercises.map((e, i) => ({ e, i })).filter(({ e }) => e.skipped && !e.restricted && e.block !== "warmup" && e.block !== "cooldown");
   // recordes deste treino, comparando com o histórico (a sessão atual entra como se já estivesse finalizada)
   const prs = data
     ? personalRecords([...data.sessions, { ...session, id: session.id }] as never, [...data.sets, ...done] as never).filter((p) => p.sessionId === session.id)
@@ -143,10 +146,30 @@ export function FinishSheet({ session, sets, retro, doneValues, onClose, onDisca
                   <div className="small">{x.name}</div>
                   <div className="row" style={{ gap: 6 }}>
                     <span className="tiny muted grow">{tr("{0} sem marcar", x.todo.length === 1 ? tr("1 série") : tr("{0} séries", x.todo.length))}</span>
-                    <button className="btn sm" onClick={() => db.transaction("rw", db.sets, () => Promise.all(x.todo.map((s) => db.sets.update(s.id, s.mode === "cardio" ? cardioDone(s, session.exercises[x.i].cardio) : doneValues(s))))).catch(toastError)}>{tr("Fiz")}</button>
+                    <button className="btn sm" onClick={() => {
+                      const did = x.todo.map((s) => ({ s, v: s.mode === "cardio" ? cardioDone(s, session.exercises[x.i].cardio) : doneValues(s) }));
+                      // série sem número nenhum não vira feita: volta ao treino para preencher
+                      if (did.some(({ s, v }) => !s.mode && v.reps == null)) return toast(tr("Preencha as repetições (e a carga) antes de concluir"));
+                      db.transaction("rw", db.sets, () => Promise.all(did.map(({ s, v }) => db.sets.update(s.id, v)))).catch(toastError);
+                    }}>{tr("Fiz")}</button>
                     <button className="btn sm ghost" onClick={() => setLeft((l) => new Set(l).add(x.i))}>{tr("Não fiz")}</button>
                   </div>
                 </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {out.length > 0 && (
+          <div className="card stack fin-check" style={{ gap: 10 }}>
+            <div className="bold small">{tr("Fora do treino de hoje")}</div>
+            {out.map(({ e, i }) => (
+              <div key={i} className="row" style={{ gap: 10 }}>
+                <ExThumb name={e.name} size={36} />
+                <div className="grow stack" style={{ minWidth: 0, gap: 4 }}>
+                  <div className="small">{e.name}</div>
+                  {e.priority && <div className="tiny" style={{ color: "var(--amber)" }}>{tr("Era prioridade")}</div>}
+                </div>
+                <button className="btn sm" onClick={() => { setSkipped(session, i, false).then(onClose).catch(toastError); }}>{tr("Pôr de volta")}</button>
               </div>
             ))}
           </div>

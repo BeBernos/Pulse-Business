@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { applyLang, syncNow } from "../sync";
 import { AsyncButton, BackHeader, Section, Segmented, Sheet, Stepper, Toggle, copyText, downloadText, toast, toastError } from "../components/ui";
-import { db, exportBackup, importBackup, importPlan, MEASURE_TYPES, setSetting } from "../db";
+import { activatePlan, db, importPlan, MEASURE_TYPES, setSetting } from "../db";
+import { doneSets } from "../sessions";
+import { backupFrom, exportBackup, importBackup } from "../backup";
 import { useActivePlan, useSettings } from "../hooks";
 import { planDiff, type PlanDiff } from "../lib/insights";
 import { fmtShort, isoDay, weekRange } from "../lib/calendar";
@@ -12,7 +14,7 @@ import { back, go, href } from "../router";
 import { askPermission, disableReminders, enableReminders, isIOS, pushSupported, syncReminders, testReminder } from "../push";
 import type { AppSettings } from "../db";
 import { currentAccount } from "../account";
-import { AccountSettings } from "./Pulso";
+import { AccountSettings } from "./Account";
 import { ReleaseNotes } from "../components/ReleaseNotes";
 import { copyPlanInstructions } from "../planText";
 import { TermText } from "../components/Term";
@@ -101,12 +103,13 @@ const SECTIONS: { id: Sec; title: string; icon: Parameters<typeof Icon>[0]["name
 /** Ajustes: menu curto com um resumo por linha; cada assunto abre a própria página (#/ajustes/<assunto>). */
 export function Settings({ sec }: { sec?: string }) {
   const settings = useSettings();
-  const counts = useLiveQuery(async () => ({ sessions: await db.sessions.where("status").equals("done").count(), sets: await db.sets.filter((s) => s.done).count(), measures: await db.measures.count() }), []);
+  const counts = useLiveQuery(async () => ({ sessions: await db.sessions.where("status").equals("done").count(), sets: (await doneSets()).length, measures: await db.measures.count() }), []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [restore, setRestore] = useState<string | null>(null);
   const [news, setNews] = useState(false);
   const [terms, setTerms] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [copiesOpen, setCopiesOpen] = useState(false);
   const [connector, setConnector] = useState(false);
   const [health, setHealth] = useState(false);
   if (!settings) return <div className="screen" />;
@@ -269,6 +272,8 @@ export function Settings({ sec }: { sec?: string }) {
         </button>
       </div>
       <p className="tiny dim center" style={{ marginTop: 24 }}>{tr("Pulse · v")}{__APP_VERSION__}</p>
+      {/* crédito exigido pela licença do corpo (CC BY-SA) */}
+      <p className="tiny dim center" style={{ marginTop: 6 }}>{tr("Boneco dos músculos e vídeos com o mesmo corpo feitos a partir do")} <a href="https://github.com/Z-Anatomy/The-blend" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>Z-Anatomy</a> {tr("(BodyParts3D), adaptado, licença")} <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>CC BY-SA 4.0</a></p>
       </>)}
 
       {show("dados") && (<>
@@ -283,6 +288,13 @@ export function Settings({ sec }: { sec?: string }) {
           <button className="item" onClick={() => setTrashOpen(true)}>
             <span className="ico" style={{ ["--c" as string]: "var(--amber)" }}><Icon name="trash" size={18} /></span>
             <div className="grow" style={{ textAlign: "left" }}><div className="t">{tr("Lixeira (3 dias)")}</div><div className="s">{tr("Treinos, medidas e análises apagados: dá para restaurar")}</div></div>
+            <Icon name="chevron" size={16} />
+          </button>
+        )}
+        {currentAccount() && (
+          <button className="item" onClick={() => setCopiesOpen(true)}>
+            <span className="ico" style={{ ["--c" as string]: "var(--blue)" }}><Icon name="history" size={18} /></span>
+            <div className="grow" style={{ textAlign: "left" }}><div className="t">{tr("Cópias automáticas")}</div><div className="s">{tr("Uma por semana no servidor, das últimas 8 semanas")}</div></div>
             <Icon name="chevron" size={16} />
           </button>
         )}
@@ -310,6 +322,7 @@ export function Settings({ sec }: { sec?: string }) {
       </>)}
       <Sheet open={news} onClose={() => setNews(false)}><ReleaseNotes /></Sheet>
       <Sheet open={trashOpen} onClose={() => setTrashOpen(false)}>{trashOpen && <TrashList />}</Sheet>
+      <Sheet open={copiesOpen} onClose={() => setCopiesOpen(false)}>{copiesOpen && <CopyList onRestore={(text) => { setCopiesOpen(false); setRestore(text); }} />}</Sheet>
       <Sheet open={connector} onClose={() => setConnector(false)}>{connector && <ClaudeConnector />}</Sheet>
       <Sheet open={health} onClose={() => setHealth(false)}>{health && <HealthShortcut />}</Sheet>
       <Sheet open={terms} onClose={() => setTerms(false)}>
@@ -376,7 +389,7 @@ export function ImportPlan() {
           {active && <PlanChanges diff={planDiff(active.plan, result.plan)} current={active.plan.block.name} />}
           {result.warnings.length > 0 && <div className="alert small"><Icon name="alert" size={16} /><ul style={{ margin: 0, paddingLeft: 18 }}>{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>}
           {existing && <div className="alert info small"><Icon name="info" size={16} /> <div>{tr("Já existe um plano com o id “")}{result.plan.block.id}{tr("”. Importar vai")} <b>{tr("substituir")}</b> {tr("o plano (o histórico fica).")}</div></div>}
-          <AsyncButton className="btn primary lg block" busyLabel={tr("Importando…")} onClick={async () => { await importPlan(result.plan); toast(tr("Plano importado e ativado ✅")); go("treinos"); }}>
+          <AsyncButton className="btn primary lg block" busyLabel={tr("Importando…")} onClick={async () => { await importPlan(result.plan); const start = await activatePlan(result.plan.block.id); toast(start ? tr("Importado ✅ Começa sozinho em {0}", fmtShort(start)) : tr("Plano importado e ativado ✅")); go("treinos"); }}>
             <Icon name="check" /> {tr("Importar e ativar")}
           </AsyncButton>
         </div>
@@ -442,6 +455,50 @@ function TrashList() {
                 <div className="s">{it.t === "sessions" ? what(it) + " · " : ""}{tr("apagado em {0}", new Date(it.deletedAt).toLocaleDateString(lang() === "en" ? "en-GB" : "pt-BR"))}</div>
               </div>
               <AsyncButton className="btn sm" busyLabel={tr("Restaurando…")} onClick={() => restore(it)}>{tr("Restaurar")}</AsyncButton>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Cópias semanais do servidor: baixar uma delas ou voltar tudo para como estava (o mesmo caminho do "Restaurar backup"). */
+function CopyList({ onRestore }: { onRestore: (backup: string) => void }) {
+  const [list, setList] = useState<number[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const get = async (q = "") => {
+    const r = await fetch(`./api/sync/copies${q}`, { credentials: "same-origin" });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `Servidor respondeu ${r.status}.`);
+    return d;
+  };
+  useEffect(() => { get().then((d) => setList(d.copies)).catch((e) => setErr(String(e.message ?? e))); }, []);
+  const load = async (at: number) => {
+    const records: Parameters<typeof backupFrom>[0] = [];
+    for (let last = { t: "", k: "" }, more = true; more; ) {
+      const d = await get(`?at=${at}&t=${encodeURIComponent(last.t)}&k=${encodeURIComponent(last.k)}`);
+      records.push(...d.records);
+      last = d.records.at(-1) ?? last;
+      more = d.more;
+    }
+    if (!records.length) throw new Error(tr("Esta cópia está vazia."));
+    return backupFrom(records, at);
+  };
+  const day = (at: number) => new Date(at).toLocaleDateString(lang() === "en" ? "en-GB" : "pt-BR");
+  return (
+    <div className="stack">
+      <div className="title-md">{tr("Cópias automáticas")}</div>
+      <p className="small muted" style={{ margin: 0 }}>{tr("O servidor guarda uma cópia dos seus dados por semana, sem as fotos. Restaurar volta tudo para como estava no dia; antes disso o app pede confirmação.")}</p>
+      {err && <div className="alert small"><Icon name="alert" size={16} /> {tr(err)}</div>}
+      {list && !list.length && <div className="card small muted">{tr("A primeira cópia sai em até uma hora.")}</div>}
+      {list && list.length > 0 && (
+        <div className="group">
+          {list.map((at) => (
+            <div key={at} className="item">
+              <div className="grow t num">{day(at)}</div>
+              <AsyncButton className="btn sm" busyLabel="…" onClick={async () => downloadText(`treino-copia-${isoDay(new Date(at))}.json`, await load(at))}>{tr("Baixar")}</AsyncButton>
+              <AsyncButton className="btn sm" busyLabel="…" onClick={async () => onRestore(await load(at))}>{tr("Restaurar")}</AsyncButton>
             </div>
           ))}
         </div>

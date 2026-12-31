@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import seedJson from "../data/seed-plan.json";
-import { blockSummary, checkinText, coachNotes, compareBest, duplicateSession, exerciseTimes, missedDays, painAlerts, planDiff, weekReview } from "./insights";
+import { blockFacts, blockPair, blockSummary, checkinText, coachNotes, compareBest, duplicateSession, exerciseTimes, missedDays, painAlerts, planDiff, weekReview } from "./insights";
 import { scheduledDay } from "./calendar";
 import { parsePlan, type Plan } from "./plan";
 
@@ -41,6 +41,20 @@ describe("insights", () => {
     const a = blockSummary({ id: "a", plan: seed, today: "2099-01-01", sessions: [{ id: "1", date: seed.block.startDate, startedAt: 1 }], sets: [set("1", "X", 100, 1)], skipped: new Set(), weights: [] });
     const b = { ...a, best: new Map([["X", 110]]) };
     expect(compareBest(a, b)).toEqual([{ exercise: "X", before: 100, after: 110, pct: 10 }]);
+  });
+
+  it("blocos lado a lado: carga, séries por músculo e cintura, só com os que têm treino", () => {
+    const next: Plan = { ...seed, block: { ...seed.block, id: "b2", startDate: "2026-10-26" } };
+    const plans = [{ id: "b1", plan: seed }, { id: "b2", plan: next }];
+    const sessions = [{ id: "1", date: "2026-08-03", startedAt: 1 }, { id: "2", date: "2026-10-26", startedAt: 2 }];
+    const sets = [set("1", "Seated Leg Press", 100, 8), set("2", "Seated Leg Press", 110, 8), set("2", "Seated Leg Press", 105, 8)];
+    const d = { today: "2026-11-01", sessions, sets, skipped: new Set<string>(), weights: [], waist: [{ date: "2026-10-27", value: 90 }, { date: "2026-08-04", value: 92 }], musclesOf: () => ({ primary: ["quadriceps" as const], secondary: ["gluteo" as const] }) };
+    const [b, a] = blockPair(plans, "b2", d);
+    expect([a.top.get("Seated Leg Press"), b.top.get("Seated Leg Press"), a.waistStart, b.waistEnd]).toEqual([100, 110, 92, 90]);
+    expect([...b.muscles]).toEqual([["quadriceps", 2], ["gluteo", 1]]);
+    expect(blockFacts([b])[0]).toMatchObject({ treinos: 1, series_por_semana_por_musculo: { quadriceps: 2, gluteo: 1 }, exercicios: { "Seated Leg Press": { maior_carga_kg: 110 } } });
+    expect(blockPair(plans, "b2", { ...d, sessions: sessions.slice(1), sets: sets.slice(1) })).toHaveLength(1);
+    expect(blockPair(plans, undefined, d)).toEqual([]);
   });
 
   it("o que muda no plano: exercício que entra, sai e muda", () => {

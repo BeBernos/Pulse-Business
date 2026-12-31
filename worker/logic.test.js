@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capDevices, cleanRegistration, MAX_DEVICES, splitDue } from "./logic.js";
+import { cleanRegistration, splitDue } from "./logic.js";
 
 const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "BPk", auth: "xyz" } };
 const now = Date.UTC(2026, 9, 18, 12);
@@ -23,11 +23,5 @@ describe("servidor de lembretes", () => {
   it("separa avisos vencidos no minuto do cron", () => {
     const ev = [{ at: 100 }, { at: 160 }, { at: 200 }];
     expect(splitDue(ev, 100, 160)).toEqual({ due: [{ at: 160 }], rest: [{ at: 200 }] });
-  });
-  it("limita a quantidade de aparelhos", () => {
-    const devices = Object.fromEntries(Array.from({ length: MAX_DEVICES + 3 }, (_, i) => [`d${i}`, { id: `d${i}`, updated: i }]));
-    const capped = capDevices(devices);
-    expect(Object.keys(capped)).toHaveLength(MAX_DEVICES);
-    expect(capped.d0).toBeUndefined();
   });
 });

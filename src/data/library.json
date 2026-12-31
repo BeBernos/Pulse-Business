@@ -4302,7 +4302,7 @@
   "pattern": "Isolador",
   "unilateral": false,
   "blocks": [],
-  "notes": "VETADO PERMANENTEMENTE (jul/2026). Machuca o cotovelo direito. Nunca programar em nenhum bloco.",
+  "notes": "VETADO. Fora do programa: o cabo faz o mesmo trabalho. Nunca programar em nenhum bloco.",
   "vetoed": true,
   "muscles": {
    "primary": [

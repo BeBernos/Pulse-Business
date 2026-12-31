@@ -1,33 +1,77 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { ExThumb } from "../components/ExThumb";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BodyFigure } from "../components/BodyFigure";
 import { Icon } from "../components/Icon";
-import { PageHead, Section, Sheet, toast, toastError } from "../components/ui";
-import { activeSession, dayColor, savePlan, setSetting, startFreestyle } from "../db";
-import { useActivePlan, usePlans, useRestrictions, useToday } from "../hooks";
+import { dayTint, PeekLine, PeekSheet, whenLabel } from "../components/PeekSheet";
+import { PageHead, Sheet, toast, toastError } from "../components/ui";
+import { activatePlan, dayColor, savePlan } from "../db";
+import { activeSession, startFreestyle } from "../sessions";
+import { useActivePlan, useLibrary, usePlans, useQueue, useRestrictions, useSettings, useToday, useTrainingData } from "../hooks";
 import { newPlan } from "../lib/builder";
-import { blockStatus, fmtShort, scheduledKey, weekLabel, weekOf, weekRange } from "../lib/calendar";
-import { WEEKDAYS } from "../lib/plan";
-import { estimateMinutes, fmtMinutes, restrictionFor } from "../lib/prescription";
-import { go, href } from "../router";
-import { useState } from "react";
+import { blockStatus, fmtShort, weekdayPt, weekOf, weekRange } from "../lib/calendar";
+import { workHistory } from "../lib/coach";
+import { MUSCLES, type MuscleId } from "../lib/muscles";
+import { deckDays, peekDay, type Peek } from "../lib/peek";
+import { restrictionFor } from "../lib/prescription";
+import { back, go, href } from "../router";
+import { tr } from "../i18n";
 
-import { lang, tr } from "../i18n";
-const WD_PT: Record<string, string> = { mon: "seg", tue: "ter", wed: "qua", thu: "qui", fri: "sex", sat: "sáb", sun: "dom" };
-const wdName = (wd: string) => (lang() === "en" ? wd[0].toUpperCase() + wd.slice(1) : WD_PT[wd]);
-const ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+/** Músculos que só aparecem de costas: o boneco do cartão vira de lado. */
+const BACK = new Set<MuscleId>(["dorsal", "costas_media", "trapezio_sup", "delt_post", "triceps", "lombar", "gluteo", "gluteo_medio", "posterior", "gastrocnemio", "soleo"]);
 
-export function Workouts() {
+/** Último cartão visto: voltar do treino, do editor ou da espiada não perde o lugar. */
+let lastKey: string | undefined;
+
+/** Treinos: um cartão por treino, na ordem da fila (deslizar para os lados). `spy` = treino que já abre espiado (links do Início). */
+export function Workouts({ spy }: { spy?: string }) {
   const stored = useActivePlan();
   const plans = usePlans();
+  const settings = useSettings();
   const today = useToday();
   const restrictions = useRestrictions(stored);
+  const library = useLibrary();
   const active = useLiveQuery(activeSession, []);
   const [switching, setSwitching] = useState(false);
   const [whyOpen, setWhyOpen] = useState(false);
-
-  if (stored === undefined || !plans) return <div className="screen" />;
+  const [menu, setMenu] = useState(false);
+  const [peeking, setPeeking] = useState(spy);
+  const [current, setCurrent] = useState(spy ?? lastKey);
+  const rail = useRef<HTMLDivElement>(null);
+  const data = useTrainingData();
+  const queue = useQueue(data);
   const plan = stored?.plan;
-  const week = plan ? Math.min(Math.max(weekOf(plan, today), 1), plan.block.weeks) : 1;
+
+  const cards = useMemo<Peek[]>(() => {
+    if (!plan || !data || !queue || !library) return [];
+    const history = workHistory(data.sessions, data.sets, today);
+    return deckDays(plan, today, queue).map(({ day, date }) => peekDay({
+      plan, day, date, today, history, library,
+      blocked: (n) => !!restrictionFor(restrictions, n, date ?? today),
+      light: !!settings?.lightUntil && (date ?? today) <= settings.lightUntil,
+    }));
+  }, [plan, data, queue, library, restrictions, today, settings?.lightUntil]);
+  const at = Math.max(0, cards.findIndex((c) => c.day.key === current));
+  const ready = cards.length > 0;
+
+  // abre no cartão certo (o espiado ou o último visto), sem animação
+  useLayoutEffect(() => {
+    const el = rail.current;
+    if (ready && el && at > 0) el.scrollLeft = at * el.clientWidth;
+  }, [ready]);
+
+  if (stored === undefined || !plans || (plan && !ready && plan.days.length > 0)) return <div className="screen" />;
+  const week = plan ? Math.max(weekOf(plan, today), 1) : 1;
+  const card = cards[at] as Peek | undefined;
+  const peekAt = cards.findIndex((c) => c.day.key === peeking);
+
+  function show(i: number, smooth = true) {
+    const el = rail.current;
+    el?.scrollTo({ left: i * el.clientWidth, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+  }
+  function see(key: string) {
+    lastKey = key;
+    setCurrent(key);
+  }
 
   async function createPlan() {
     try {
@@ -39,123 +83,105 @@ export function Workouts() {
     }
   }
 
-  async function startDay(key: string) {
+  async function freestyle() {
     try {
-      if (active) return go("treino");
-      const day = plan?.days.find((d) => d.key === key);
-      if (!stored || !day) return;
-      go("antes", day.key);
+      if (!active) await startFreestyle(today);
+      go("treino");
     } catch (e) {
       toastError(e);
     }
   }
 
+  const startDay = (key: string) => (active ? go("treino") : go("antes", key));
+  const startText = (c: Peek, i: number) =>
+    active ? tr("Continuar treino") : c.date === today ? tr("Começar treino") : i === 0 && c.date ? tr("Começar o próximo agora") : tr("Fazer {0} agora", c.day.name);
+
+  const items: { icon: string; label: string; act: () => void }[] = [
+    ...(plan ? [{ icon: "edit", label: tr("Editar programa"), act: () => go("treinos", "programa", plan.block.id) }] : []),
+    ...(plan && (plan.rationale || plan.block.goal || plan.notes.length > 0) ? [{ icon: "info", label: tr("Por que este plano"), act: () => setWhyOpen(true) }] : []),
+    ...(plans.length > 0 ? [{ icon: "layers", label: `${tr("Trocar de programa")} (${plans.length})`, act: () => setSwitching(true) }] : []),
+    { icon: "upload", label: tr("Importar do Claude"), act: () => go("treinos", "importar") },
+    { icon: "bolt", label: tr("Treino livre"), act: freestyle },
+    { icon: "plus", label: tr("Novo programa"), act: createPlan },
+  ];
+
   return (
-    <div className="screen">
+    <>
+    <div className="screen deck" style={plan && card ? dayTint(plan, card) : undefined}>
       <PageHead
         title={tr("Treinos")}
-        right={<a className="icon-btn" href={href("ajustes")} aria-label={tr("Ajustes")}><Icon name="gear" /></a>}
+        right={<button className="icon-btn" onClick={() => setMenu(true)} aria-label={tr("Programa e mais opções")}><Icon name="more" /></button>}
       />
 
-      {plan ? (
-        <div className="hero plain" style={{ padding: 18 }}>
-          <div className="row between" style={{ alignItems: "flex-start" }}>
-            <div className="grow">
-              <div className="eyebrow">{tr("Programa ativo")}</div>
-              <div className="title-lg" style={{ marginTop: 2 }}>{plan.block.name}</div>
-              <div className="small muted" style={{ marginTop: 4 }}>
-                {fmtShort(weekRange(plan, 1).start)} → {fmtShort(weekRange(plan, plan.block.weeks).end)} · {plan.block.weeks} {tr("semanas")}
-                {blockStatus(plan, today) === "live" && tr(" · semana {0} ({1})", week, weekLabel(plan, week))}
-              </div>
-            </div>
-            <a className="icon-btn" href={href("treinos", "programa", plan.block.id)} aria-label={tr("Editar programa")}><Icon name="edit" size={18} /></a>
-          </div>
-          {/* divisão */}
-          <div className="row" style={{ gap: 6, marginTop: 16 }}>
-            {plan.rotation ? (
-              <div className="small muted">{tr("Rodízio:")} {plan.rotation.pattern.map((k) => k ?? "—").join(" · ")}</div>
-            ) : (
-              ORDER.map((wd) => {
-                const k = plan.schedule[wd];
-                const d = k ? plan.days.find((x) => x.key === k) : undefined;
-                const isToday = WEEKDAYS[new Date().getDay()] === wd;
-                return (
-                  <div key={wd} className="grow center">
-                    <div className="tiny" style={{ color: isToday ? "var(--text)" : "var(--text-3)", fontWeight: 650, marginBottom: 4 }}>{wdName(wd)}</div>
-                    <div className="badge sm" style={{ width: "100%", ["--c" as string]: d ? dayColor(plan, d) : "var(--surface-3)", ...(d ? {} : { color: "var(--text-3)" }) }}>{k ?? "–"}</div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-          <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
-            <button className="btn sm" onClick={() => setSwitching(true)}><Icon name="layers" size={16} /> {tr("Programas (")}{plans.length})</button>
-            <a className="btn sm" href={href("treinos", "importar")}><Icon name="upload" size={16} /> {tr("Importar do Claude")}</a>
-            {(plan.rationale || plan.block.goal || plan.notes.length > 0) && <button className="btn sm" onClick={() => setWhyOpen(true)}><Icon name="info" size={16} /> {tr("Por que este plano")}</button>}
-          </div>
-        </div>
-      ) : (
+      {!plan && (
         <div className="hero">
           <div className="title-lg">{tr("Monte seu primeiro programa")}</div>
           <p className="muted small">{tr("Escolha os dias, os exercícios por grupo muscular, séries, repetições e cargas.")}</p>
           <button className="btn primary block" onClick={createPlan}><Icon name="plus" /> {tr("Criar programa")}</button>
+          <a className="btn block" style={{ marginTop: 8 }} href={href("treinos", "importar")}><Icon name="upload" size={16} /> {tr("Importar do Claude")}</a>
         </div>
       )}
 
-      {plan && (
+      {plan && card && (
         <>
-          <Section title={tr("Dias de treino")} action={<a href={href("treinos", "programa", plan.block.id)}>{tr("Editar")}</a>} />
-          <div className="stack" style={{ gap: 10 }}>
-            {plan.days.map((d) => {
-              const color = dayColor(plan, d);
-              const when = plan.rotation ? tr("rodízio") : ORDER.filter((wd) => plan.schedule[wd] === d.key).map((wd) => wdName(wd)).join(", ") || tr("sem dia fixo");
-              const isToday = scheduledKey(plan, today) === d.key;
-              return (
-                <div key={d.key} className="card" style={{ padding: 0, overflow: "hidden" }}>
-                  <a className="item" href={href("treinos", "dia", plan.block.id, d.key)} style={{ padding: 14 }}>
-                    <span className="badge" style={{ ["--c" as string]: color }}>{d.key}</span>
-                    <div className="grow">
-                      <div className="t row" style={{ gap: 6 }}>{d.name} {isToday && <span className="tag accent">{tr("hoje")}</span>}</div>
-                      {d.focus && <div className="s" style={{ color: "var(--text-2)" }}>{d.focus}</div>}
-                      <div className="s">{when} · {d.exercises.length} {tr("exercícios · ~")}{fmtMinutes(estimateMinutes(plan, d, week, (n) => !!restrictionFor(restrictions, n, today)))}</div>
-                    </div>
-                    <Icon name="chevron" size={18} />
-                  </a>
-                  {d.exercises.length > 0 && (
-                    <a className="thumb-strip" href={href("treinos", "dia", plan.block.id, d.key)} aria-label={tr("Exercícios de {0}", d.name)}>
-                      {d.exercises.filter((e) => (e.block ?? "main") === "main").slice(0, 6).map((e, i) => <ExThumb key={`${e.name}-${i}`} name={e.name} size={46} />)}
-                      {d.exercises.filter((e) => (e.block ?? "main") === "main").length > 6 && <span className="more">+{d.exercises.filter((e) => (e.block ?? "main") === "main").length - 6}</span>}
-                    </a>
-                  )}
-                  <div className="row" style={{ padding: "0 14px 14px", gap: 8 }}>
-                    <div className="grow small muted ellipsis">{d.exercises.slice(0, 4).map((e) => e.name).join(" · ") || tr("Sem exercícios ainda")}</div>
-                    <button className="btn sm tonal" style={{ ["--accent" as string]: color }} onClick={() => startDay(d.key)}><Icon name="play" size={14} /> {tr("Treinar")}</button>
+          <div className="deck-tabs" role="tablist" aria-label={tr("Treinos na ordem da fila")}>
+            {cards.map((c, i) => (
+              <button key={c.day.key} role="tab" aria-selected={i === at} aria-label={`${c.day.name}, ${whenLabel(c.date, today)}`} style={dayTint(plan, c)} onClick={() => show(i)}>
+                <span>{c.date ? weekdayPt(c.date) : tr("Treino")}</span><b className="num">{c.date ? Number(c.date.slice(8)) : c.day.key}</b>
+              </button>
+            ))}
+          </div>
+          <div className="deck-rail" ref={rail} tabIndex={0} aria-label={tr("Treinos na ordem da fila")} onScroll={(e) => {
+            const el = e.currentTarget;
+            const c = cards[Math.round(el.scrollLeft / el.clientWidth)];
+            if (c && c.day.key !== current) see(c.day.key);
+          }}>
+            {cards.map((c, i) => (
+              <section key={c.day.key} style={dayTint(plan, c)} aria-label={c.day.name}>
+                <div className="deck-top">
+                  <div>
+                    <div className="pk-when">{i === 0 && c.date ? `${tr("Próximo")} · ` : ""}{whenLabel(c.date, today)}</div>
+                    <h2>{c.day.name}</h2>
+                    <div className="small muted"><span className="num">{c.minutes}</span> min · <span className="num">{c.sets}</span> {tr("séries")}</div>
+                    <div className="deck-mus">{c.split.primary.slice(0, 4).map((m) => tr(MUSCLES[m].label)).join(", ")}</div>
                   </div>
+                  {c.heat.size > 0 && <BodyFigure side={BACK.has(c.split.primary[0]) ? "back" : "front"} heat={c.heat} width={86} decorative />}
                 </div>
-              );
-            })}
+                {c.main.length > 0 ? (
+                  <div className="pk-list">{c.main.map((r, k) => <PeekLine key={`${k}-${r.ex.name}`} r={r} onClick={() => setPeeking(c.day.key)} />)}</div>
+                ) : <div className="small muted" style={{ padding: "14px 0" }}>{tr("Sem exercícios ainda")}</div>}
+                <button className="deck-extra" onClick={() => setPeeking(c.day.key)}>{tr("Aquecimento, última vez e vídeos")} <Icon name="chevron" size={16} /></button>
+              </section>
+            ))}
           </div>
         </>
       )}
 
-      <Section title={tr("Atalhos")} />
-      <div className="group">
-        <button className="item" onClick={async () => { try { if (active) return go("treino"); await startFreestyle(today); go("treino"); } catch (e) { toastError(e); } }}>
-          <span className="ico" style={{ ["--c" as string]: "var(--accent-2)" }}><Icon name="bolt" size={18} /></span>
-          <div className="grow"><div className="t">{tr("Treino livre")}</div><div className="s">{tr("Começa vazio; você adiciona os exercícios na hora")}</div></div>
-          <Icon name="chevron" size={18} />
+      {plan && (
+        <button className="deck-prog" onClick={() => setMenu(true)}>
+          <span className="row between"><b className="ellipsis">{plan.block.name}</b><span className="small muted" style={{ flex: "none" }}>{
+            blockStatus(plan, today) === "live" ? tr("Semana {0} de {1}", week, plan.block.weeks)
+              : `${fmtShort(weekRange(plan, 1).start)} → ${fmtShort(weekRange(plan, plan.block.weeks).end)}`}</span></span>
+          <span className="deck-ticks" style={{ gridTemplateColumns: `repeat(${plan.block.weeks}, minmax(0, 1fr))` }}>
+            {Array.from({ length: plan.block.weeks }, (_, i) => i + 1).map((w) => <i key={w} className={blockStatus(plan, today) === "before" ? "" : w < week ? "past" : w === week ? "now" : ""} />)}
+          </span>
         </button>
-        <button className="item" onClick={createPlan}>
-          <span className="ico" style={{ ["--c" as string]: "var(--violet)" }}><Icon name="plus" size={18} /></span>
-          <div className="grow"><div className="t">{tr("Novo programa")}</div><div className="s">{tr("Monte a divisão e os dias do zero")}</div></div>
-          <Icon name="chevron" size={18} />
-        </button>
-        <a className="item" href={href("exercicios")}>
-          <span className="ico" style={{ ["--c" as string]: "var(--blue)" }}><Icon name="list" size={18} /></span>
-          <div className="grow"><div className="t">{tr("Biblioteca de exercícios")}</div><div className="s">{tr("Por grupo muscular, com vídeo do movimento")}</div></div>
-          <Icon name="chevron" size={18} />
-        </a>
-      </div>
+      )}
+
+      {plan && card && <div className="deck-go"><button className="btn primary lg block" onClick={() => startDay(card.day.key)}>{startText(card, at)}</button></div>}
+
+      <Sheet open={menu} onClose={() => setMenu(false)}>
+        <div className="stack">
+          <div className="title-md">{plan?.block.name ?? tr("Treinos")}</div>
+          <div className="group">
+            {items.map((x) => (
+              <button key={x.icon} className="item" onClick={() => { setMenu(false); x.act(); }}>
+                <Icon name={x.icon} size={19} /><span className="grow t" style={{ textAlign: "left" }}>{x.label}</span><Icon name="chevron" size={16} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </Sheet>
 
       {plan && (
         <Sheet open={whyOpen} onClose={() => setWhyOpen(false)}>
@@ -186,11 +212,11 @@ export function Workouts() {
           <div className="group">
             {plans.map((p) => (
               <div key={p.id} className="item">
-                <button className="grow" style={{ textAlign: "left" }} onClick={async () => { await setSetting("activePlanId", p.id); setSwitching(false); toast(`Ativo: ${p.plan.block.name}`); }}>
+                <button className="grow" style={{ textAlign: "left" }} onClick={async () => { const start = await activatePlan(p.id); setSwitching(false); toast(start ? tr("{0} começa sozinho em {1}", p.plan.block.name, fmtShort(start)) : tr("Ativo: {0}", p.plan.block.name)); }}>
                   <div className="t">{p.plan.block.name}</div>
                   <div className="s">{fmtShort(weekRange(p.plan, 1).start)} → {fmtShort(weekRange(p.plan, p.plan.block.weeks).end)} · {p.plan.days.length} {tr("dias")}</div>
                 </button>
-                {stored?.id === p.id ? <span className="tag accent">{tr("ativo")}</span> : null}
+                {stored?.id === p.id ? <span className="tag accent">{tr("ativo")}</span> : settings?.activePlanId === p.id ? <span className="tag">{tr("começa em {0}", fmtShort(weekRange(p.plan, 1).start))}</span> : null}
                 <a className="icon-btn" href={href("treinos", "programa", p.id)} onClick={() => setSwitching(false)} aria-label={tr("Editar")}><Icon name="edit" size={16} /></a>
               </div>
             ))}
@@ -199,5 +225,14 @@ export function Workouts() {
         </div>
       </Sheet>
     </div>
+    {plan && stored && peekAt >= 0 && (
+      <PeekSheet
+        plan={plan} planId={stored.id} list={cards} at={peekAt} today={today}
+        onGo={(i) => { setPeeking(cards[i].day.key); show(i, false); }}
+        onClose={() => (spy ? back("treinos") : setPeeking(undefined))}
+        onStart={startDay} startLabel={active ? tr("Continuar treino") : tr("Começar este agora")}
+      />
+    )}
+    </>
   );
 }

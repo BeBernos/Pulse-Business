@@ -4,7 +4,8 @@
 import { handleAuth, HttpError } from "./auth.js";
 import { database } from "./schema.js";
 import { handlePhotos } from "./photos.js";
-import { handleSync } from "./sync.js";
+import { weeklyCopy } from "./copy.js";
+import { handleSync, TRASH_DAYS } from "./sync.js";
 import { handleMcp } from "./coach.js";
 import { handleAtalho } from "./atalho.js";
 import { handlePush, tick } from "./push.js";
@@ -20,7 +21,10 @@ async function cleanup(env) {
     DB.prepare(`DELETE FROM challenges WHERE expires_at < ?`).bind(now),
     DB.prepare(`DELETE FROM invites WHERE expires_at < ?`).bind(now - 30 * 86_400_000),
     DB.prepare(`DELETE FROM attempts WHERE window_start < ?`).bind(now - 86_400_000),
+    DB.prepare(`DELETE FROM errors WHERE at < ?`).bind(now - 90 * 86_400_000),
+    DB.prepare(`DELETE FROM trash WHERE deleted_at < ?`).bind(now - TRASH_DAYS * 86_400_000),
   ]);
+  await weeklyCopy(DB, now);
 }
 
 /** Fase 6: o endereço novo (Worker "pulse") já atendeu alguém → avisa os aparelhos no endereço antigo. */
@@ -63,7 +67,7 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(tick(env, controller.scheduledTime));
-    // de hora em hora: limpa logins, desafios, convites e travas vencidos
+    // de hora em hora: limpa o que venceu e, uma vez por semana, faz a cópia de segurança
     if (env.DB && new Date(controller.scheduledTime).getUTCMinutes() === 0) ctx.waitUntil(cleanup(env).catch((e) => console.error(e)));
   },
 };

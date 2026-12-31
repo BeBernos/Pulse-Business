@@ -195,7 +195,10 @@ export function parsePlan(text: string, knownExercises: ReadonlySet<string> = ne
   }
   // ciclo (Pulse 2): 4 a 6 semanas, com deload e um objetivo — aviso, não erro (planos antigos continuam valendo)
   const b = plan.block;
-  if (b.weeks < 4 || b.weeks > 6) warnings.push(`Ciclo de ${b.weeks} semana(s): o combinado é de 4 a 6.`);
+  if (b.weeks < 4) warnings.push(`Ciclo de ${b.weeks} semana(s): o combinado é de 4 a 6.`);
+  const stops = [0, ...[...b.deloadWeeks].sort((x, y) => x - y), b.weeks + 1];
+  const run = Math.max(...stops.slice(1).map((w, i) => w - stops[i] - 1));
+  if (run > 6) warnings.push(`Ciclo com ${run} semanas seguidas sem deload: o combinado é uma semana leve a cada 4 a 6 (block.deloadWeeks).`);
   if (!b.deloadWeeks.length) warnings.push("Ciclo sem semana de deload (block.deloadWeeks); o combinado é a última semana.");
   if (!b.goal?.trim()) warnings.push("Ciclo sem objetivo (block.goal): escreva em uma frase o que este ciclo busca.");
   return { ok: true, plan, warnings };

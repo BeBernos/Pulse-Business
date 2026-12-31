@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doneSet, fillSet, fillWithLast, focusOf, liveSteps, nextAfter, nextSetOf, type LEx, type LSet } from "./liveNext";
+import { doneSet, fillSet, fillWithLast, focusOf, nextAfter, nextSetOf, type LEx, type LSet } from "./liveNext";
 
 const set = (id: string, exOrder: number, setIndex: number, done = false, extra: Partial<LSet> = {}): LSet => ({ id, exOrder, setIndex, kind: "work", done, kg: null, reps: null, targetKg: null, targetReps: 10, ...extra });
 const ex = (name: string, restSec = 90, superset?: string): LEx => ({ name, restSec, superset });
@@ -24,6 +24,7 @@ describe("o que vem depois da série (notificação)", () => {
   it("carga: digitada, meta ou a da série anterior; reps e RIR repetem a série anterior", () => {
     const s = [set("x1", 0, 0, true, { kg: 80, reps: 8, rir: 2 }), set("x2", 0, 1)];
     expect(fillSet(s, s[1])).toEqual({ kg: 80, reps: 8, rir: 2 });
+    expect(fillSet([{ ...s[0], rir: 0 }, s[1]], s[1]).rir).toBeNull(); // foi até a falha: pergunta de novo
     expect(fillSet(s, { ...s[1], targetKg: 85, reps: 6, rir: 1 })).toEqual({ kg: 85, reps: 6, rir: 1 });
     expect(fillSet(s, { ...s[0], done: false, kg: null, reps: null, rir: null }, 77.5)).toEqual({ kg: 77.5, reps: 10, rir: null }); // 1ª série: treino anterior e meta
     const r = [set("z1", 0, 0, false, { targetReps: "8–10" })];
@@ -34,9 +35,19 @@ describe("o que vem depois da série (notificação)", () => {
     expect(fillSet(s, { ...s[1], kind: "warmup" })).toEqual({ kg: null, reps: 10, rir: null }); // aquecimento não herda do trabalho
   });
   it("sequência de toques: superset alterna e o fim para", () => {
-    const steps = liveSteps(exercises, sets);
-    expect(steps.map((x) => [x.setId, x.rest])).toEqual([["a2", 150], ["b1", 0], ["c1", 75], ["b2", 0], ["c2", 75], ["d1", 75]]);
-    expect(steps.at(-1)!.sets.every((x) => x.done)).toBe(true);
+    let cur = sets;
+    let at: number | null = null;
+    const taps: [string, number][] = [];
+    for (;;) {
+      const i = focusOf(exercises, cur, at);
+      const ns = i >= 0 ? nextSetOf(cur, i) : null;
+      if (!ns) break;
+      const r = nextAfter(exercises, cur, i, ns.set.id);
+      taps.push([ns.set.id, r.rest]);
+      cur = cur.map((x) => (x.id === ns.set.id ? { ...x, done: true } : x));
+      at = r.next >= 0 ? r.next : null;
+    }
+    expect(taps).toEqual([["a2", 150], ["b1", 0], ["c1", 75], ["b2", 0], ["c2", 75], ["d1", 0]]); // acabou: sem descanso à toa
   });
 });
 
@@ -51,6 +62,21 @@ describe("carga da última vez (bug de 18/12)", () => {
     const done = [{ ...today[0], done: true, kg: 40, reps: 11 }, ...today.slice(1)];
     expect(fillWithLast(done, { ...done[3] }, last)).toMatchObject({ kg: 40, reps: 11 });
     expect(fillWithLast([...today, set("s5", 0, 4)], set("s5", 0, 4), last.slice(0, 2)).kg).toBe(40);
+  });
+});
+
+describe("meta por série (v1.38.0)", () => {
+  const today = [0, 1, 2].map((i) => set(`t${i}`, 0, i, false, { targetReps: "12–15" }));
+  const last = [15, 14, 13].map((reps) => ({ kg: 140, reps }));
+  it("cada série vem com a própria meta, não com as reps da anterior", () => {
+    let s = today;
+    for (const i of [0, 1, 2]) s = s.map((x) => (x.id === `t${i}` ? { ...x, ...doneSet(s, x, last, [15, 14, 14]) } : x));
+    expect(s.map((x) => x.reps)).toEqual([15, 14, 14]);
+  });
+  it("sem meta, vale a mesma série da última vez; e nunca mais que a série que acabou de sair", () => {
+    const after = (reps: number) => [{ ...today[0], done: true, kg: 140, reps }, ...today.slice(1)];
+    expect(fillWithLast(after(15), today[2], last).reps).toBe(13);
+    expect(fillWithLast(after(11), today[1], last, [15, 14, 14]).reps).toBe(11);
   });
 });
 

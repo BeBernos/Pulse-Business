@@ -1,4 +1,4 @@
-import { db, getSettings } from "./db";
+import { db, getSettings, planToday } from "./db";
 import { VIDEO_CACHE, videoUrl } from "./lib/videos";
 
 /**
@@ -7,10 +7,10 @@ import { VIDEO_CACHE, videoUrl } from "./lib/videos";
  */
 export async function keepPlanVideos(): Promise<void> {
   if (typeof caches === "undefined") return;
-  const s = await getSettings();
-  const plan = s.activePlanId ? (await db.plans.get(s.activePlanId))?.plan : undefined;
+  // o de hoje e, se já importado, o próximo bloco
+  const plans = [await planToday(), await db.plans.get((await getSettings()).activePlanId ?? "")];
   const want = new Set<string>();
-  for (const d of plan?.days ?? []) for (const ex of d.exercises) {
+  for (const d of plans.flatMap((p) => p?.plan.days ?? [])) for (const ex of d.exercises) {
     const u = videoUrl(ex.name);
     if (u) want.add(new URL(u, location.href).href);
   }

@@ -189,36 +189,44 @@ export function passkeySupported(): boolean {
   return typeof window !== "undefined" && "PublicKeyCredential" in window;
 }
 
+const markPasskey = () => {
+  const a = currentAccount();
+  if (a) localStorage.setItem(`pulso.passkey.${a.id}`, "1");
+};
+
 const cancelled = (e: unknown) => (e as Error)?.name === "NotAllowedError" || (e as Error)?.name === "AbortError";
 
 /** Erro do navegador → frase para a pessoa. */
 function passkeyMessage(e: unknown): string {
-  const name = (e as Error)?.name;
   if (cancelled(e)) return "Cancelado (ou o tempo acabou). Tente de novo.";
-  if (name === "InvalidStateError") return "Este aparelho já tem uma passkey cadastrada para você.";
   return (e as Error)?.message || "Não consegui usar a digital neste aparelho.";
 }
 
 /**
  * Cadastra a passkey deste aparelho. Tenta primeiro no domínio-pai (vale também no endereço novo,
- * quando mudar); se o navegador recusar (SecurityError), cadastra no endereço exato.
+ * quando mudar); se o navegador recusar (SecurityError), cadastra no endereço exato. "already" = este aparelho já tinha
+ * a digital: não é erro, dá para entrar com ela.
  */
-export async function registerPasskey(label = deviceLabel()): Promise<void> {
+export async function registerPasskey(label = deviceLabel()): Promise<"new" | "already"> {
   for (const mode of ["parent", "host"] as const) {
     write(K_RP, mode);
     const { cid, options } = await api<{ cid: string; options: Parameters<typeof startRegistration>[0]["optionsJSON"] }>("passkey/register/options", { mode });
     try {
       const response = await startRegistration({ optionsJSON: options });
       await api("passkey/register/verify", { cid, response, label });
-      const a = currentAccount();
-      if (a) localStorage.setItem(`pulso.passkey.${a.id}`, "1");
-      return;
+      markPasskey();
+      return "new";
     } catch (e) {
+      if ((e as Error)?.name === "InvalidStateError") {
+        markPasskey();
+        return "already";
+      }
       if ((e as Error)?.name === "SecurityError" && mode === "parent") continue;
       if (e instanceof AuthError) throw e;
       throw new AuthError(passkeyMessage(e), 0);
     }
   }
+  throw new AuthError("Não consegui usar a digital neste aparelho.", 0);
 }
 
 /** Entra com a digital (sem digitar nada: o aparelho mostra as contas salvas). */

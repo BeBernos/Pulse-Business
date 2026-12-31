@@ -1,14 +1,15 @@
-import { addDays, daysBetween, scheduledDay } from "./calendar";
+import { daysBetween } from "./calendar";
 import type { CoachChange } from "./coach";
 import type { Plan, PlanDay, PlanExercise } from "./plan";
 import { estimateMinutes, prescribe } from "./prescription";
+import { cycleOf, STALE_DAYS } from "./queue";
 
 const isMain = (e: PlanExercise) => (e.block ?? "main") === "main" && !e.cardio;
 const isKey = (e: PlanExercise) => isMain(e) && (!!e.main || !!e.priority);
 
-/** Quanto a pessoa leva de verdade em relação ao previsto (mediana dos últimos 6 treinos, entre 0,8 e 1,5). */
-export function paceOf(sessions: readonly { startedAt: number; endedAt?: number; estimatedMin?: number }[]): number {
-  const r = sessions.filter((s) => s.endedAt && s.estimatedMin).slice(-6).map((s) => (s.endedAt! - s.startedAt) / 60_000 / s.estimatedMin!).sort((a, b) => a - b);
+/** Quanto a pessoa leva de verdade em relação ao previsto (mediana dos últimos 6 treinos com tempo confiável, entre 0,8 e 1,5). */
+export function paceOf(sessions: readonly { trainedMs?: number | null; estimatedMin?: number }[]): number {
+  const r = sessions.filter((s) => s.trainedMs && s.estimatedMin).slice(-6).map((s) => s.trainedMs! / 60_000 / s.estimatedMin!).sort((a, b) => a - b);
   return r.length < 3 ? 1 : Math.min(1.5, Math.max(0.8, r[Math.floor(r.length / 2)]));
 }
 
@@ -73,7 +74,7 @@ export function keyExercises(day: PlanDay): PlanExercise[] {
 export function staleDay(plan: Plan, today: string, sessions: readonly { id: string; date: string; dayKey: string }[], sets: readonly { sessionId: string; exercise: string }[]): { day: PlanDay; days: number } | null {
   const date = new Map(sessions.map((s) => [s.id, s.date]));
   const lastOf = (name: string) => sets.reduce((m, x) => (x.exercise === name && (date.get(x.sessionId) ?? "") > m ? date.get(x.sessionId)! : m), "");
-  const due = new Set(Array.from({ length: 11 }, (_, i) => scheduledDay(plan, addDays(today, i - 11))?.key));
+  const due = new Set(cycleOf(plan));
   return plan.days
     .filter((d) => due.has(d.key))
     .map((day) => {
@@ -81,7 +82,7 @@ export function staleDay(plan: Plan, today: string, sessions: readonly { id: str
       const parts = keyExercises(day).map((e) => lastOf(e.name)).sort()[0] ?? "";
       return { day, days: daysBetween(parts > whole ? parts : whole, today) };
     })
-    .filter((x) => x.days >= 12)
+    .filter((x) => x.days >= STALE_DAYS)
     .sort((a, b) => b.days - a.days)[0] ?? null;
 }
 

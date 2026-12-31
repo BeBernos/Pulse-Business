@@ -1,5 +1,7 @@
-import { isDeload } from "./calendar";
+import { isDeload, loadWeek } from "./calendar";
 import { fmtCardio } from "./cardio";
+import { tr } from "../i18n";
+import { DEFAULT_BAR_KG } from "./plates";
 import type { CardioTarget, LoadRep, Plan, PlanDay, PlanExercise, Restriction } from "./plan";
 
 export interface PlannedSet {
@@ -36,6 +38,7 @@ const toSet =
 /**
  * Prescrição de um exercício numa semana. Regras:
  * - byWeek[semana] explícito sempre vence (rampa + séries de trabalho).
+ * - Depois do bloco: cargas da última semana leve (`loadWeek`), sempre como deload.
  * - Sem byWeek, usa sets×reps×kg; em semana de deload, corta séries pelo setsFactor (arredonda para cima).
  */
 export function prescribe(plan: Plan, ex: PlanExercise, week: number): Prescription {
@@ -44,7 +47,7 @@ export function prescribe(plan: Plan, ex: PlanExercise, week: number): Prescript
     const reps = ex.cardio.min ? `${ex.cardio.min} min` : ex.reps;
     return { sets: [{ kind: "work", kg: null, reps }], restSec: 0, deload, explicit: false, cardio: ex.cardio };
   }
-  const wk = ex.byWeek?.[String(week)];
+  const wk = ex.byWeek?.[String(loadWeek(plan, week))];
   if (wk) {
     return {
       sets: [...(wk.ramp ?? []).map(toSet("warmup")), ...wk.sets.map(toSet("work"))],
@@ -68,11 +71,11 @@ export function prescribe(plan: Plan, ex: PlanExercise, week: number): Prescript
 export function summarize(p: Prescription, ex: PlanExercise): string {
   if (p.cardio) return fmtCardio(p.cardio, p.cardio.machine) || "cardio";
   const work = p.sets.filter((s) => s.kind === "work");
-  const side = ex.perSide ? "/lado" : "";
+  const side = ex.perSide ? tr("/lado") : "";
   const sameReps = work.every((s) => s.reps === work[0].reps);
   const reps = sameReps ? `${work.length}×${work[0].reps}${side}` : `${work.map((s) => s.reps).join("·")}${side}`;
   const kgs = [...new Set(work.map((s) => s.kg).filter((k): k is number => k != null))];
-  const kg = kgs.length === 1 ? ` @ ${fmtKg(kgs[0])} kg` : kgs.length > 1 ? ` · topo ${fmtKg(Math.max(...kgs))} kg` : "";
+  const kg = kgs.length === 1 ? ` @ ${fmtKg(kgs[0])} kg` : kgs.length > 1 ? tr(" · topo {0} kg", fmtKg(Math.max(...kgs))) : "";
   return reps + kg;
 }
 
@@ -102,6 +105,25 @@ export function restrictionFor(restrictions: readonly Restriction[], name: strin
   return null;
 }
 
+/** Rampa do 1º exercício principal quando o plano não traz a dele: 50% × 8, 70% × 5, 85% × 2 (regra das notas do plano). */
+export const RAMP = [{ pct: 0.5, reps: 8 }, { pct: 0.7, reps: 5 }, { pct: 0.85, reps: 2 }] as const;
+const RAMP_MIN_KG = 20;
+
+/** Carga de cada série da rampa para a carga de trabalho `top`, arredondada para o que dá para montar. Carga leve: sem rampa. */
+export function rampKg(top: number | null | undefined, equipment?: string): number[] {
+  if (!top || top < RAMP_MIN_KG || equipment === "Peso Corporal") return [];
+  const step = equipment === "Barra" || equipment === "Smith" ? 5 : equipment === "Halter" ? 2 : 2.5;
+  return RAMP.map((r) => Math.max(equipment === "Barra" ? DEFAULT_BAR_KG : step, Math.round((top * r.pct) / step) * step));
+}
+
+/** Posição do exercício que ganha a rampa automática (o 1º do treino, se for o principal e o plano não trouxer rampa); -1 = nenhum. */
+export function rampIndex(plan: Plan, day: PlanDay, week: number): number {
+  const i = day.exercises.findIndex((e) => (e.block ?? "main") === "main" && !e.cardio);
+  const ex = day.exercises[i];
+  if (!ex?.main || timedSeconds(ex.reps) != null) return -1;
+  return prescribe(plan, ex, week).sets.some((s) => s.kind === "warmup") ? -1 : i;
+}
+
 /** Premissas da estimativa de duração (segundos). */
 const SET_SEC = 40; // execução de uma série de trabalho
 const WARMUP_SET_SEC = 30;
@@ -125,6 +147,7 @@ export function cardioMinutes(text: string | null | undefined): number {
 export function estimateMinutes(plan: Plan, day: PlanDay, week: number, skip: (name: string) => boolean = () => false, maxWork: (i: number) => number = () => Infinity): number {
   let sec = (day.warmup?.length ?? 0) * WARMUP_ITEM_SEC;
   const groups = supersetGroups(day.exercises);
+  const ramp = rampIndex(plan, day, week);
   day.exercises.forEach((ex, i) => {
     if (skip(ex.name)) return;
     const p = prescribe(plan, ex, week);
@@ -134,7 +157,7 @@ export function estimateMinutes(plan: Plan, day: PlanDay, week: number, skip: (n
     }
     const planned = p.sets.filter((s) => s.kind === "work").length;
     const work = Math.min(planned, maxWork(i));
-    const warm = p.sets.length - planned;
+    const warm = i === ramp ? RAMP.length : p.sets.length - planned;
     // série por tempo (prancha, alongamento): o tempo da meta no lugar da execução padrão
     const exec = (timedSeconds(p.sets.find((s) => s.kind === "work")?.reps ?? "") ?? SET_SEC) * (ex.perSide ? 2 : 1);
     // no superset só se descansa depois do último exercício da rodada

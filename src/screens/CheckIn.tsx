@@ -1,7 +1,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { AsyncButton, toastError } from "../components/ui";
-import { activeSession, dayColor, startSession } from "../db";
+import { dayColor } from "../db";
+import { activeSession, startSession } from "../sessions";
 import { useActivePlan, useLibrary, useRestrictions, useSettings, useToday, useTrainingData } from "../hooks";
 import { changeLabel, coachChanges, setGoals, workHistory, type CoachChange } from "../lib/coach";
 import { fitTime, keyExercises, paceOf, staleDay, withExtras } from "../lib/fit";
@@ -25,8 +26,8 @@ export function CheckInScreen({ dayKey }: { dayKey?: string }) {
   const library = useLibrary();
   const settings = useSettings();
   const [picked, setCi] = useState<Partial<CheckIn>>({});
-  // exercícios cujos ajustes do treinador a pessoa desligou (o resto entra no treino)
-  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  // exercícios cujos ajustes do treinador a pessoa virou (ligado ↔ desligado)
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [minutes, setMinutes] = useState<number | null>(null);
   const [carry, setCarry] = useState<ReadonlySet<string>>(new Set());
 
@@ -37,7 +38,8 @@ export function CheckInScreen({ dayKey }: { dayKey?: string }) {
     go(active ? "treino" : "inicio");
     return <div className="screen full" />;
   }
-  const week = Math.min(Math.max(weekOf(plan, today), 1), plan.block.weeks);
+  const week = Math.max(weekOf(plan, today), 1);
+  const over = week > plan.block.weeks;
   const last = data.sessions.map((s) => s.date).filter((d) => d <= today).sort().at(-1);
   // sono de hoje vindo do atalho do iPhone já chega marcado
   const slept = settings.lastSleep?.date === today ? settings.lastSleep.h : null;
@@ -49,20 +51,25 @@ export function CheckInScreen({ dayKey }: { dayKey?: string }) {
   const stale = staleDay(plan, today, data.sessions, data.sets);
   const late = stale && stale.day.key !== planDay.key ? keyExercises(stale.day).filter((e) => !blocked(e.name) && !planDay.exercises.some((x) => x.name === e.name)) : [];
   const day = withExtras(planDay, late.filter((e) => carry.has(e.name)));
-  const light = !!settings.lightUntil && today <= settings.lightUntil;
+  // depois do bloco as séries já vêm pela metade (deload): o modo leve do treinador não corta de novo
+  const light = !over && !!settings.lightUntil && today <= settings.lightUntil;
   const history = workHistory(data.sessions, data.sets, today);
   const ached = day.exercises.flatMap((e) => { const h = history.hurt(e.name); return h ? [{ name: e.name, ...h }] : []; });
   const input = { light, plan, day, week, checkin: full, ...history, library, blocked };
   const coach = coachChanges(input);
+  // tudo começa ligado, menos o salto de carga sem certeza (`unsure`); o toque vira só ele (um corte de séries junto fica)
+  const isUnsure = (c: CoachChange) => c.type === "kg" && !!c.unsure;
+  const unsure = new Set(coach.filter(isUnsure).map((c) => c.name));
+  const on = (c: CoachChange) => (isUnsure(c) ? flipped.has(c.name) : unsure.has(c.name) || !flipped.has(c.name));
   const pace = paceOf(data.sessions);
   const fullMin = Math.round(estimateMinutes(plan, day, week, blocked) * pace);
-  const fit = minutes ? fitTime({ plan, day, week, minutes, pace, skip: blocked, changes: coach.filter((c) => !off.has(c.name)) }) : null;
+  const fit = minutes ? fitTime({ plan, day, week, minutes, pace, skip: blocked, changes: coach.filter(on) }) : null;
   // o corte por tempo manda no exercício que ele mexe (já conta com o corte do dia ruim)
   const timed = (c: CoachChange) => fit?.changes.find((t) => t.exOrder === c.exOrder);
   const changes = [...coach.filter((c) => { const t = timed(c); return !t || (t.type === "cut" && c.type !== "cut"); }), ...(fit?.changes ?? [])].sort((x, y) => x.exOrder - y.exOrder);
-  const accepted: CoachChange[] = changes.filter((c) => !off.has(c.name));
+  const accepted: CoachChange[] = changes.filter(on);
   const goals = setGoals({ ...input, changes: accepted });
-  const flip = (n: string) => setOff(toggled(off, n));
+  const flip = (n: string) => setFlipped(toggled(flipped, n));
   // uma linha por exercício (carga e séries do mesmo exercício juntas)
   const rows = [...new Set(changes.map((c) => c.exOrder))].map((i) => changes.filter((c) => c.exOrder === i));
   // a região da dor é rótulo em português gravado; traduz só ao mostrar
@@ -127,9 +134,10 @@ export function CheckInScreen({ dayKey }: { dayKey?: string }) {
       <div className="coach">
         <div className="tiny muted">{tr("Leitura do treinador")}</div>
         {light && <div className="small">{tr("Semana leve até {0}: menos séries e carga menor.", fmtShort(settings.lightUntil!))}</div>}
+        {over && <div className="small">{tr("O bloco acabou: treino leve, com metade das séries e sem repetir a semana de pico.")}</div>}
         {ached.map((h) => <div key={h.name} className="small">{tr("{0} doeu em {1}: {2} {3}/10.", h.name, fmtShort(h.date), tr(h.area), h.intensity)}</div>)}
         {history.sore.length > 0 && <div className="small">{tr("Ainda sem voltar ao normal: {0}. O que carrega essa região vai mais leve.", history.sore.map((a) => tr(a.area)).join(", "))}</div>}
-        {notes.length || light || ached.length || history.sore.length ? notes.map((n) => <div key={n[0]} className="small">{tr(...n)}</div>) : <div className="small">{changes.length ? tr("Tudo normal. Os ajustes abaixo vêm do seu histórico.") : tr("Tudo normal. Siga o plano.")}</div>}
+        {notes.length || light || over || ached.length || history.sore.length ? notes.map((n) => <div key={n[0]} className="small">{tr(...n)}</div>) : <div className="small">{changes.length ? tr("Tudo normal. Os ajustes abaixo vêm do seu histórico.") : tr("Tudo normal. Siga o plano.")}</div>}
       </div>
       {changes.length > 0 && (
         <div className="ci-changes">
@@ -137,13 +145,13 @@ export function CheckInScreen({ dayKey }: { dayKey?: string }) {
           {rows.map((cs) => {
             const i = cs[0].name;
             return (
-              <button key={i} className="ci-change" aria-pressed={!off.has(i)} onClick={() => flip(i)}>
+              <button key={i} className={`ci-change${cs.some(isUnsure) ? " ask" : ""}`} aria-pressed={cs.every(on)} onClick={() => flip(i)}>
                 <ExThumb name={cs[0].name} size={36} />
                 <span className="grow">
                   <span className="t ellipsis">{cs[0].name}</span>
                   {cs.map((c) => <span key={c.id} className="s">{label(c)}</span>)}
                 </span>
-                <span className="ci-tick" aria-hidden="true">{off.has(i) ? "" : "✓"}</span>
+                <span className="ci-tick" aria-hidden="true">{cs.every(on) ? "✓" : ""}</span>
               </button>
             );
           })}

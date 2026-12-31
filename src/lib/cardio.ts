@@ -1,4 +1,5 @@
 /** Cardio com métricas: o que se registra em cada aparelho (esteira, bicicleta, escada) e ao ar livre. */
+import { tr } from "../i18n";
 
 export type CardioMachine = "treadmill" | "bike" | "stairs" | "outdoor";
 
@@ -26,6 +27,9 @@ export const MACHINE_METRICS: Record<CardioMachine, CardioMetric[]> = {
   outdoor: ["min", "km", "kmh", "bpm", "kcal"],
 };
 
+/** Só entram no registro se a pessoa digitar: a meta não é medida (batimento e calorias inventados, v1.38.0). */
+export const MEASURED: readonly CardioMetric[] = ["bpm", "kcal"];
+
 export const MACHINE_LABEL: Record<CardioMachine, string> = { treadmill: "Esteira", bike: "Bicicleta", stairs: "Escada", outdoor: "Ar livre" };
 
 /** Aparelho pelo nome, quando o exercício não diz (exercício novo vindo de plano). */
@@ -50,7 +54,7 @@ export function fmtCardio(v: CardioValues | undefined, machine: CardioMachine = 
     const x = v?.[k];
     if (x == null) continue;
     const m = METRICS[k];
-    parts.push(k === "level" ? `nível ${num(x)}` : k === "floors" ? `${num(x)} andares` : `${num(x, m.decimal)} ${m.unit}`.trim());
+    parts.push(k === "level" ? tr("nível {0}", num(x)) : k === "floors" ? tr("{0} andares", num(x)) : `${num(x, m.decimal)} ${m.unit}`.trim());
   }
   if (zone) parts.push(zone);
   return parts.join(" · ");

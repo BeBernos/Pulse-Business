@@ -1,35 +1,38 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { BodyFigure } from "../components/BodyFigure";
+import { SetsLegend } from "../components/MuscleLegend";
 import { Icon } from "../components/Icon";
 import { currentAccount } from "../account";
 import { db, type Session, type SetEntry } from "../db";
-import { useActivePlan, useLibrary, useRestrictions, useTrainingData } from "../hooks";
+import { useActivePlan, useLibrary, useQueue, useRestrictions, useTrainingData } from "../hooks";
 import { tr } from "../i18n";
-import { doneMuscleVolume, personalRecords, strengthSets } from "../lib/analytics";
-import { addDays, fmtLong, fmtShort, scheduledDay, weekOf } from "../lib/calendar";
+import { personalRecords, strengthSets } from "../lib/analytics";
+import { fmtLong, fmtShort, weekOf } from "../lib/calendar";
 import { nextTargets, workHistory } from "../lib/coach";
-import { doneSetsByExercise, muscleHeat } from "../lib/heat";
+import { doneSetsByExercise, muscleHeat, muscleSets } from "../lib/heat";
 import { e1rm, volume } from "../lib/metrics";
-import { MUSCLES } from "../lib/muscles";
 import { fmtKg, restrictionFor } from "../lib/prescription";
+import { upcomingDays } from "../lib/queue";
 import { go, href } from "../router";
 import { syncNow } from "../sync";
 import { useSync } from "./Pulso";
 
 /** Fim de treino: músculos trabalhados, números do dia, comparação com o último treino igual, recordes e sequência. */
 export function Summary({ id }: { id: string }) {
-  const session = useLiveQuery(() => db.sessions.get(id), [id]);
+  const session = useLiveQuery(async () => (await db.sessions.get(id)) ?? null, [id]);
   const data = useTrainingData();
   const library = useLibrary();
   const all = useLiveQuery(() => db.sets.where({ sessionId: id }).toArray(), [id]);
   const stored = useActivePlan();
   const restrictions = useRestrictions(stored);
-  if (session === undefined || !data || !library || !all || stored === undefined) return <div className="screen full" />;
+  const queue = useQueue(data);
+  if (session === undefined || !data || !queue || !library || !all || stored === undefined) return <div className="screen full" />;
   if (!session) return <div className="screen full"><button className="btn block" style={{ marginTop: 24 }} onClick={() => go("inicio")}>{tr("Voltar ao início")}</button></div>;
   const lib = new Map(library.map((e) => [e.name, e.muscles]));
   const sets = data.sets.filter((s) => s.sessionId === session.id);
   const work = sets.filter((s) => s.done && s.kind === "work" && !s.mode);
-  const heat = muscleHeat([...doneSetsByExercise(sets)].map(([n, k]) => ({ muscles: lib.get(n), sets: k })));
+  const worked = [...doneSetsByExercise(sets)].map(([n, k]) => ({ muscles: lib.get(n), sets: k }));
+  const heat = muscleHeat(worked);
   const tonnage = volume(work);
   // último treino do mesmo dia do plano (A com A, B com B…)
   const prev = data.sessions.filter((s) => s.id !== session.id && s.dayKey === session.dayKey && !s.freestyle && s.startedAt < session.startedAt).sort((a, b) => b.startedAt - a.startedAt)[0];
@@ -47,17 +50,16 @@ export function Summary({ id }: { id: string }) {
     return v > (b?.v ?? 0) ? { name: x.exercise, kg: x.kg!, reps: x.reps!, v } : b;
   }, null);
   const trend = best ? e1rmTrend(best.name, data.sessions, data.sets, session.startedAt) : [];
-  const mus = [...doneMuscleVolume(work as never, (name) => lib.get(name))].map(([m, n]) => [MUSCLES[m].label, n] as const).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const max = Math.max(1, ...mus.map((m) => m[1]));
   // alvo da próxima vez: só no treino mais recente deste dia do plano (num antigo, o alvo já passou)
   const next = (() => {
     const plan = stored?.plan;
     if (!plan || session.freestyle || data.sessions.some((s) => s.dayKey === session.dayKey && s.startedAt > session.startedAt)) return null;
-    const date = Array.from({ length: 14 }, (_, i) => addDays(session.date, i + 1)).find((d) => scheduledDay(plan, d)?.key === session.dayKey);
+    const at = upcomingDays(plan, session.date, queue).find((x) => x.day.key === session.dayKey);
+    const date = at?.date;
     if (!date || weekOf(plan, date) > plan.block.weeks) return null;
     const names = new Set(work.map((x) => x.exercise));
-    const list = nextTargets({ plan, day: scheduledDay(plan, date)!, week: weekOf(plan, date), ...workHistory(data.sessions, data.sets, date), library, blocked: (n) => !!restrictionFor(restrictions, n, date) }).filter((t) => names.has(t.name));
-    return list.length ? { date, list, hero: list.find((t) => t.main) ?? list[0] } : null;
+    const list = nextTargets({ plan, day: at.day, week: weekOf(plan, date), ...workHistory(data.sessions, data.sets, date), library, blocked: (n) => !!restrictionFor(restrictions, n, date) }).filter((t) => names.has(t.name));
+    return list.length ? { date, list, hero: list.find((t) => t.main && t.kg != null) ?? list.find((t) => t.kg != null) ?? list[0] } : null;
   })();
   const same = (reps: (number | string)[]) => new Set(reps).size === 1;
   const one = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
@@ -77,8 +79,9 @@ export function Summary({ id }: { id: string }) {
         ) : <div className="sum-vol"><b>{one(tonnage / 1000)}</b><span>{tr("toneladas levantadas")}</span></div>}
         {heat.size > 0 && (
           <div className="sum-figs" style={{ ["--accent" as string]: session.color }}>
-            <BodyFigure side="front" heat={heat} width={132} decorative />
-            <BodyFigure side="back" heat={heat} width={132} decorative />
+            <BodyFigure side="front" heat={heat} decorative />
+            <BodyFigure side="back" heat={heat} decorative />
+            <SetsLegend sets={muscleSets(worked)} />
           </div>
         )}
         <div className="atmos-stats sum-stats">
@@ -118,16 +121,6 @@ export function Summary({ id }: { id: string }) {
               <em>+{one(p.value - (p.previous ?? p.value))}<i>{p.kind === "e1rm" ? tr("kg 1RM") : "kg"}</i></em>
             </div>
           ))}
-        </div>
-      )}
-      {mus.length > 0 && (
-        <div className="card">
-          <p className="sum-h">{tr("Séries por músculo")}</p>
-          <div className="sum-bars">
-            {mus.map(([m, n], i) => (
-              <div key={m}><span>{tr(m)}</span><i style={{ ["--w" as string]: `${(n / max) * 100}%`, ["--i" as string]: i }} /><b className="num">{one(n)}</b></div>
-            ))}
-          </div>
         </div>
       )}
       <button className="btn primary lg block" style={{ marginTop: 18 }} onClick={() => go("inicio")}>{tr("Concluir")}</button>

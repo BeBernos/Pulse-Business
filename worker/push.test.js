@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pesoDe, sonoDe } from "./atalho.js";
 import worker, { Descanso } from "./index.js";
+import { tick } from "./push.js";
 import { fakeD1 } from "./testing/d1.js";
 import { b64u } from "./webpush.js";
 
@@ -25,7 +26,7 @@ function fakeDO() {
 
 beforeEach(async () => {
   const kv = new Map();
-  env = { DB: fakeD1(), PULSO_SETUP: "codigo", ASSETS: { fetch: () => new Response("") }, KV: { get: async (k) => (kv.has(k) ? JSON.parse(kv.get(k)) : null), put: async (k, v) => void kv.set(k, v) } };
+  env = { DB: fakeD1(), PULSO_SETUP: "codigo", ASSETS: { fetch: () => new Response("") }, KV: { get: async (k) => (kv.has(k) ? JSON.parse(kv.get(k)) : null), put: async (k, v) => void kv.set(k, v), delete: async (k) => void kv.delete(k) } };
   env.DESCANSO = fakeDO();
   const kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   sub = { endpoint: "https://web.push.apple.com/abc", keys: { p256dh: b64u(await crypto.subtle.exportKey("raw", kp.publicKey)), auth: b64u(crypto.getRandomValues(new Uint8Array(16))) } };
@@ -91,6 +92,47 @@ describe("avisos (/api/push)", () => {
     await d.obj.alarm();
     expect(sent).toHaveLength(1);
     expect((await call("/api/push/rest", { id, sub, inMs: 9e9 })).status).toBe(400);
+  });
+});
+
+describe("lembretes do cron", () => {
+  const id = "dev-12345678";
+  const ev = (at, title) => ({ at, title, body: "", tag: "treino" });
+  const rows = () => env.DB.raw.prepare("SELECT id, events, next_at FROM push_devices").all();
+  it("cada aviso sai uma vez, mesmo com duas rodadas do cron ao mesmo tempo", async () => {
+    const call = await logged();
+    const t = Date.now() + 60_000;
+    expect((await call("/api/push/register", { id, sub, events: [ev(t, "Hoje: A"), ev(t + 3600_000, "Depois")] })).body.scheduled).toBe(2);
+    await tick(env, t - 1000);
+    expect(sent).toHaveLength(0);
+    await Promise.all([tick(env, t), tick(env, t)]);
+    await tick(env, t + 60_000);
+    expect(sent).toHaveLength(1);
+    expect(rows()[0].next_at).toBe(t + 3600_000);
+  });
+  it("lista nova mandada pelo aparelho durante o envio não é sobrescrita", async () => {
+    const call = await logged();
+    const t = Date.now() + 60_000;
+    await call("/api/push/register", { id, sub, events: [ev(t, "Hoje: A")] });
+    let again;
+    reply = () => { again ??= call("/api/push/register", { id, sub, events: [ev(t + 7200_000, "Novo")] }); return new Response("", { status: 201 }); };
+    await tick(env, t);
+    await again;
+    expect(JSON.parse(rows()[0].events).map((e) => e.title)).toEqual(["Novo"]);
+  });
+  it("aparelho do KV antigo passa para o banco; inscrição vencida sai; no máximo 8 por pessoa", async () => {
+    const t = Date.now();
+    await env.KV.put("devices", JSON.stringify({ [id]: { id, sub, user: "u1", updated: 1, events: [ev(t - 1000, "Do KV")] } }));
+    reply = () => new Response("", { status: 410 });
+    await tick(env, t);
+    expect(sent).toHaveLength(1);
+    expect(rows()).toHaveLength(0);
+    expect(await env.KV.get("devices")).toBeNull();
+    const call = await logged();
+    for (let i = 0; i < 10; i++) await call("/api/push/register", { id: `aparelho-${i}`, sub, events: [] });
+    expect(rows()).toHaveLength(8);
+    await call("/api/push/aparelho-9", undefined, "DELETE");
+    expect(rows()).toHaveLength(7);
   });
 });
 

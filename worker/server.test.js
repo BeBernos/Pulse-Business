@@ -177,6 +177,10 @@ describe("sincronização", () => {
     expect(() => cleanChanges([rec("a", 1.5, {})], now)).toThrow(/Carimbo/);
     expect(() => cleanChanges(Array.from({ length: MAX_CHANGES + 1 }, (_, i) => rec(`k${i}`, 1, {})), now)).toThrow(/máximo/);
     // relógio adiantado: limitado
+    // aparelho novo (partial): o ruim vai para a lista de recusados e o resto entra
+    const refused = [];
+    expect(cleanChanges([rec("a", 1.5, {}), rec("b", 1, {})], now, refused).map((c) => c.k)).toEqual(["b"]);
+    expect(refused).toMatchObject([{ t: "sessions", k: "a", error: expect.stringMatching(/Carimbo/) }]);
     expect(cleanChanges([rec("a", now * 10, {})], now)[0].u).toBe(now + 60_000);
     // chave repetida: fica a mais nova
     expect(cleanChanges([rec("a", 2, { n: 2 }), rec("a", 1, { n: 1 })], now)).toEqual([{ t: "sessions", k: "a", u: 2, v: '{"n":2}' }]);

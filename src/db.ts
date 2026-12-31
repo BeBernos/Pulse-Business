@@ -1,18 +1,14 @@
 import Dexie, { type DBCore, type EntityTable, type Middleware } from "dexie";
 import type { Analysis } from "./lib/analysis";
 import { LIBRARY } from "./lib/library";
-import { isoDay, keepPast, parseDay } from "./lib/calendar";
-import { compositionSeries, type Sex } from "./lib/body";
-import { fmtReps, loadHistory, strengthSets, type LoadHistory } from "./lib/analytics";
+import { currentPlan, isoDay, keepPast, weekRange } from "./lib/calendar";
+import { type Sex } from "./lib/body";
 import type { CardioMachine, CardioValues } from "./lib/cardio";
 import { isGreenish } from "./lib/color";
-import { guessMachine } from "./lib/cardio";
-import { planSchema, type CardioTarget, type DayBlock, type Plan, type PlanDay, type PlanExercise, type Restriction } from "./lib/plan";
-import { checkinText, type CheckIn } from "./lib/insights";
-import { changeText, goalText, type CoachChange } from "./lib/coach";
-import { avgRestSec } from "./lib/metrics";
+import { type CardioTarget, type DayBlock, type Plan, type PlanDay, type Restriction } from "./lib/plan";
+import { type CheckIn } from "./lib/insights";
 import type { MuscleMap } from "./lib/muscles";
-import { estimateMinutes, prescribe, timedSeconds } from "./lib/prescription";
+import type { ShortWeek } from "./lib/queue";
 
 export type ExerciseKind = "strength" | "mobility" | "cardio";
 export type { CardioMachine };
@@ -70,6 +66,8 @@ export interface SessionExercise {
   prescriptionNote?: string;
   restricted?: "vetoed" | "suspended";
   skipped?: boolean;
+  /** Acrescentado pela pessoa na hora (não veio do plano): remover apaga de vez; os do plano só ficam "fora de hoje". */
+  added?: boolean;
   superset?: string;
   /** Aquecimento / principal / volta à calma (do plano). */
   block?: DayBlock;
@@ -122,6 +120,8 @@ export interface SetEntry {
   completedAt?: number;
   /** true: concluída sem mexer nos números (vieram prontos); false: ainda por fazer, mas a pessoa já mexeu. */
   auto?: boolean;
+  /** Rampa automática do 1º exercício: ao trocar de exercício, as cargas são refeitas. */
+  ramp?: boolean;
   /** Anotação da série (ex.: "pegada fechada", "fisgou no joelho"). */
   note?: string;
   /** Série de mobilidade ou sessão de cardio: fica fora de volume, recordes e contagem de séries. */
@@ -307,18 +307,21 @@ const syncMiddleware: Middleware<DBCore> = {
             if (remoteTx.has(req.trans)) return table.mutate(req);
             localChangeListener?.();
             if (req.type === "add" || req.type === "put") {
-              return table.mutate({ ...req, values: req.values.map((v) => ({ ...v, u: stamp(), _d: 1 })) });
+              // edição feita em cima de uma versão tem de vencê-la, mesmo com o relógio deste aparelho atrasado
+              const old = req.type === "put" ? await table.getMany({ trans: req.trans, keys: req.values.map((v) => table.schema.primaryKey.extractKey!(v)) }) : [];
+              return table.mutate({ ...req, values: req.values.map((v, i) => ({ ...v, u: Math.max(stamp(), (old[i]?.u ?? 0) + 1), _d: 1 })) });
             }
             const keys: unknown[] =
               req.type === "delete"
                 ? req.keys
                 : ((await table.query({ trans: req.trans, values: false, query: { index: table.schema.primaryKey, range: req.range } })).result as unknown[]);
+            const old = keys.length ? await table.getMany({ trans: req.trans, keys: keys as never }) : [];
             const res = await table.mutate(req);
             if (keys.length)
               await down.table("tombs").mutate({
                 type: "put",
                 trans: req.trans,
-                values: keys.map((k) => ({ key: `${name}|${k}`, t: name, k: String(k), u: stamp(), _d: 1 })),
+                values: keys.map((k, i) => ({ key: `${name}|${k}`, t: name, k: String(k), u: Math.max(stamp(), (old[i]?.u ?? 0) + 1), _d: 1 })),
               });
             return res;
           },
@@ -425,6 +428,8 @@ export interface AppSettings {
   lastSleep: { date: string; h: number } | null;
   /** Semana leve aceita no Início: vale até este dia. */
   lightUntil: string | null;
+  /** Semanas curtas aprovadas no Início (`lib/queue.ts`); as antigas ficam para o calendário não contar falta. */
+  shortWeeks: ShortWeek[];
   /** Platôs com mudança aplicada pelo app: exercício → dia. */
   plateauDone: Record<string, string>;
   deviceId: string | null;
@@ -458,6 +463,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   weighTime: "07:00",
   lastSleep: null,
   lightUntil: null,
+  shortWeeks: [],
   plateauDone: {},
   deviceId: null,
   lastBackupAt: null,
@@ -502,6 +508,20 @@ export async function ensureSeeded(): Promise<void> {
 
 /* ---------------- planos ---------------- */
 
+/** Escolhe o plano ativo. Devolve a data em que ele começa, se o bloco em andamento continua até lá; senão, null. */
+export async function activatePlan(id: string): Promise<string | null> {
+  await setSetting("activePlanId", id);
+  const now = await planToday();
+  const plan = (await db.plans.get(id))?.plan;
+  return plan && now?.id !== id ? weekRange(plan, 1).start : null;
+}
+
+/** O plano que vale em `iso` (`currentPlan`); sem escolha gravada, o último importado. */
+export async function planToday(iso = isoDay()): Promise<StoredPlan | null> {
+  const plans = await db.plans.orderBy("importedAt").toArray();
+  return currentPlan(plans, (await getSettings()).activePlanId, iso) ?? plans.at(-1) ?? null;
+}
+
 export async function importPlan(plan: Plan, activate = true): Promise<void> {
   await db.transaction("rw", db.plans, db.settings, db.exercises, async () => {
     // semanas já passadas não mudam: ficam com a versão de antes
@@ -521,7 +541,7 @@ export async function importPlan(plan: Plan, activate = true): Promise<void> {
 /** Restrições do plano + flags do usuário (as do usuário vencem) + vetos da biblioteca. */
 export async function effectiveRestrictions(plan: Plan | undefined): Promise<Restriction[]> {
   const flags = await db.flags.toArray();
-  const vetoedLib = await db.exercises.filter((e) => e.vetoed).toArray();
+  const vetoedLib = (await db.exercises.toArray()).filter((e) => e.vetoed);
   const byName = new Map<string, Restriction>();
   for (const e of vetoedLib) byName.set(e.name, { exercise: e.name, type: "vetoed", reason: e.notes });
   for (const r of plan?.restrictions ?? []) byName.set(r.exercise, r);
@@ -529,257 +549,11 @@ export async function effectiveRestrictions(plan: Plan | undefined): Promise<Res
   return [...byName.values()];
 }
 
-/* ---------------- sessões ---------------- */
-
-export async function activeSession(): Promise<Session | undefined> {
-  return db.sessions.where("status").equals("active").first();
-}
-
-export async function startSession(
-  stored: StoredPlan,
-  day: PlanDay,
-  week: number,
-  date: string,
-  restrictions: Restriction[],
-  checkin?: CheckIn,
-): Promise<string> {
-  const { plan } = stored;
-  // ajustes do treinador que a pessoa deixou ligados (`lib/coach.ts`)
-  const change = (type: CoachChange["type"], i: number) => checkin?.changes?.find((c) => c.type === type && c.exOrder === i);
-  const restrictedOf = (name: string) => {
-    const r = restrictions.find((x) => x.exercise === name);
-    if (!r) return undefined;
-    if (r.type === "vetoed") return "vetoed" as const;
-    return !r.until || date <= r.until ? ("suspended" as const) : undefined;
-  };
-  return db.transaction("rw", db.sessions, db.sets, db.exercises, async () => {
-    // tipo de cada exercício (musculação, mobilidade, cardio) vem da biblioteca; cardio sem metas no plano vira 1 sessão
-    const info = await db.exercises.bulkGet(day.exercises.map((e) => e.name));
-    const kindOf = (ex: PlanExercise, i: number): ExerciseKind => (ex.cardio ? "cardio" : info[i]?.kind ?? "strength");
-    const planned = day.exercises.map((ex, i) => (kindOf(ex, i) === "cardio" && !ex.cardio ? { ...ex, cardio: {} } : ex));
-    const exercises: SessionExercise[] = planned.map((ex, i) => {
-      const p = prescribe(plan, ex, week);
-      const restricted = restrictedOf(ex.name);
-      const kind = kindOf(ex, i);
-      const swap = change("swap", i);
-      return {
-        name: swap?.type === "swap" ? swap.to : ex.name,
-        plannedName: ex.name,
-        sub: ex.sub,
-        restSec: p.restSec,
-        rir: p.rir,
-        perSide: ex.perSide,
-        priority: ex.priority,
-        main: ex.main,
-        handle: ex.handle,
-        notes: ex.notes,
-        why: ex.why,
-        prescriptionNote: p.note,
-        restricted,
-        skipped: !!restricted || !!change("skip", i),
-        superset: ex.superset,
-        block: ex.block,
-        kind: kind === "strength" ? undefined : kind,
-        machine: kind === "cardio" ? ex.cardio?.machine ?? info[i]?.machine ?? guessMachine(ex.name) : undefined,
-        cardio: ex.cardio,
-      };
-    });
-    const id = newId();
-    await db.sessions.add({
-      id,
-      planId: plan.block.id,
-      week,
-      dayKey: day.key,
-      dayName: day.name,
-      color: dayColor(plan, day),
-      date,
-      startedAt: startTimeFor(date),
-      status: "active",
-      deload: plan.block.deloadWeeks.includes(week),
-      estimatedMin: estimateMinutes(plan, day, week, (n) => exercises.some((e) => e.plannedName === n && e.skipped), (i) => { const c = change("cut", i); return c?.type === "cut" ? c.to : Infinity; }),
-      exercises,
-      ...(checkin && { checkin }),
-    });
-
-    const rows: SetEntry[] = [];
-    planned.forEach((ex, exOrder) => {
-      const k = exercises[exOrder].kind;
-      const mode = k === "mobility" || k === "cardio" ? k : undefined;
-      const cut = change("cut", exOrder);
-      const load = change("kg", exOrder);
-      const goal = change("rep", exOrder);
-      let work = 0;
-      prescribe(plan, ex, week).sets.forEach((s0, setIndex) => {
-        if (s0.kind === "work" && ++work > (cut?.type === "cut" ? cut.to : Infinity)) return;
-        let s = s0;
-        // carga do plano só desce (rampa junto); sem carga no plano, vale a proposta
-        if (load?.type === "kg") s = { ...s0, kg: s0.kg != null ? Math.min(s0.kg, load.kg) : s0.kind === "work" ? load.kg : null };
-        if (goal?.type === "rep" && s0.kind === "work") s = { ...s0, reps: goal.reps[work - 1] ?? goal.reps.at(-1)! };
-        rows.push({
-          id: newId(),
-          sessionId: id,
-          exOrder,
-          exercise: exercises[exOrder].name,
-          setIndex,
-          kind: s.kind,
-          targetKg: s.kg,
-          targetReps: s.reps,
-          kg: s.kg,
-          // a meta de "uma rep a mais" aparece, mas não entra como feita antes da hora
-          reps: typeof s.reps === "number" && !goal ? s.reps : null,
-          rir: null,
-          done: false,
-          mode,
-        });
-      });
-    });
-    await db.sets.bulkAdd(rows);
-    return id;
-  });
-}
-
-/** Troca o exercício de uma posição da sessão (ex.: pelo substituto) e renomeia as séries. */
-export async function swapExercise(session: Session, exOrder: number, newName: string): Promise<void> {
-  const machine = (await db.exercises.get(newName))?.machine;
-  const exercises = session.exercises.map((e, i) => (i === exOrder ? { ...e, name: newName, ...(e.kind === "cardio" && { machine: machine ?? guessMachine(newName) }) } : e));
-  await db.transaction("rw", db.sessions, db.sets, async () => {
-    await db.sessions.update(session.id, { exercises });
-    await db.sets.where({ sessionId: session.id }).filter((s) => s.exOrder === exOrder).modify({ exercise: newName });
-  });
-}
-
-export async function setSkipped(session: Session, exOrder: number, skipped: boolean): Promise<void> {
-  const exercises = session.exercises.map((e, i) => (i === exOrder ? { ...e, skipped } : e));
-  await db.sessions.update(session.id, { exercises });
-}
-
-export async function addSet(session: Session, exOrder: number): Promise<void> {
-  const existing = await db.sets.where({ sessionId: session.id }).filter((s) => s.exOrder === exOrder).sortBy("setIndex");
-  const last = existing.filter((s) => s.kind === "work").at(-1) ?? existing.at(-1);
-  await db.sets.add({
-    id: newId(),
-    sessionId: session.id,
-    exOrder,
-    exercise: session.exercises[exOrder].name,
-    setIndex: (existing.at(-1)?.setIndex ?? -1) + 1,
-    kind: "work",
-    targetKg: null,
-    targetReps: last?.targetReps ?? "",
-    kg: last?.kg ?? null,
-    reps: last?.reps ?? null,
-    rir: null,
-    done: false,
-  });
-}
-
-/**
- * Finaliza a sessão. `durationMin` serve para treino registrado depois (retroativo):
- * nesse caso o fim é início + duração, em vez de "agora".
- */
-export async function finishSession(id: string, data: Pick<Session, "fatigue" | "notes" | "pains">, durationMin?: number): Promise<void> {
-  const s = await db.sessions.get(id);
-  const endedAt = durationMin && s ? s.startedAt + durationMin * 60000 : Date.now();
-  await db.sessions.update(id, { ...data, status: "done", endedAt });
-  resync();
-}
-
-/** Reagenda os lembretes em segundo plano (treino feito/pulado muda os avisos). */
-function resync(): void {
-  import("./push").then((m) => m.syncReminders()).catch(() => undefined);
-}
-
-/** Início da sessão: agora, se for hoje; 08:00 do dia, se for registro retroativo. */
-export function startTimeFor(date: string): number {
-  return date === isoDay() ? Date.now() : parseDay(date).getTime() + 8 * 3600_000;
-}
-
-export async function deleteSession(id: string): Promise<void> {
-  await db.transaction("rw", db.sessions, db.sets, async () => {
-    await db.sets.where({ sessionId: id }).delete();
-    await db.sessions.delete(id);
-  });
-}
-
-/** Séries de trabalho concluídas da última sessão finalizada que teve o exercício. */
-export async function lastPerformance(exercise: string, beforeSessionId?: string): Promise<SetEntry[]> {
-  const sets = await db.sets
-    .where("exercise")
-    .equals(exercise)
-    .filter((s) => s.done && s.kind === "work" && s.sessionId !== beforeSessionId)
-    .toArray();
-  if (!sets.length) return [];
-  const sessionIds = [...new Set(sets.map((s) => s.sessionId))];
-  const sessions = (await db.sessions.bulkGet(sessionIds)).filter((s): s is Session => !!s && s.status === "done");
-  if (!sessions.length) return [];
-  const latest = sessions.sort((a, b) => b.startedAt - a.startedAt)[0];
-  return sets.filter((s) => s.sessionId === latest.id).sort((a, b) => a.setIndex - b.setIndex);
-}
-
-/** Cargas de todos os exercícios já feitos (último treino + melhor marca), para o Claude e a aba Cargas. */
-export async function currentLoads(): Promise<LoadHistory[]> {
-  const sessions = await db.sessions.where("status").equals("done").toArray();
-  return loadHistory(sessions, strengthSets(await db.sets.toArray(), sessions));
-}
-
-/* ---------------- backup ---------------- */
-
-export const BACKUP_FORMAT = "pulso/backup@2";
-/** Backup do app antes do Pulse (ids numéricos): continua restaurável, convertido na hora. */
-export const LEGACY_BACKUP_FORMAT = "app-treino/backup@1";
-
 /** Tira os campos internos da sincronização (`u`, `_d`). */
 export function plain<T extends object>(row: T): T {
   const { u: _u, _d: _dd, ...rest } = row as T & { u?: number; _d?: number };
   return rest as T;
 }
-
-export async function exportBackup(withPhotos = false): Promise<string> {
-  const [exercises, plans, sessions, sets, flags, settings, measures, skips, analyses] = await Promise.all([
-    db.exercises.toArray(),
-    db.plans.toArray(),
-    db.sessions.toArray(),
-    db.sets.toArray(),
-    db.flags.toArray(),
-    db.settings.toArray(),
-    db.measures.toArray(),
-    db.skips.toArray(),
-    db.analyses.toArray(),
-  ]);
-  const photos = withPhotos
-    ? await Promise.all((await db.photos.toArray()).map(async (p) => ({ ...p, blob: await blobToDataUrl(p.blob), thumb: await blobToDataUrl(p.thumb) })))
-    : undefined;
-  return JSON.stringify({
-    format: BACKUP_FORMAT,
-    exportedAt: new Date().toISOString(),
-    exercises: exercises.map(plain),
-    plans: plans.map(plain),
-    sessions: sessions.map(plain),
-    sets: sets.map(plain),
-    flags: flags.map(plain),
-    settings: settings.map(plain),
-    measures: measures.map(plain),
-    skips: skips.map(plain),
-    analyses: analyses.map(plain),
-    photos,
-  });
-}
-
-/** Conteúdo de um backup, já no formato atual (ids de texto). */
-export interface BackupData {
-  exercises: Exercise[];
-  plans: StoredPlan[];
-  sessions: Session[];
-  sets: SetEntry[];
-  flags: Flag[];
-  settings: Setting[];
-  measures: Measure[];
-  skips: Skip[];
-  /** backups antigos não têm (restaurar não mexe nas análises existentes) */
-  analyses?: Analysis[];
-  photos?: Photo[];
-}
-
-type LegacyRow = Record<string, unknown> & { id?: number | string };
 
 /** Forma comparável de um exercício (ordem das chaves fixa, sem campos internos/vazios). */
 const fingerprint = (e: Exercise) =>
@@ -794,137 +568,6 @@ const LIB_PRINTS = new Map(LIBRARY.map((e) => [e.name, fingerprint(e)]));
 export function differsFromLibrary(e: Exercise): boolean {
   return LIB_PRINTS.get(e.name) !== fingerprint(e);
 }
-
-/**
- * Converte dados do app antigo (ids numéricos automáticos) para ids de texto fixos: sessão 57 → "m00000057".
- * Fixos de propósito: rodar de novo (migração interrompida, backup restaurado duas vezes) não duplica nada.
- */
-export function fromLegacy(data: Record<string, unknown>): BackupData {
-  const list = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
-  const mid = (id: unknown) => (typeof id === "number" ? `m${String(id).padStart(8, "0")}` : String(id));
-  return {
-    exercises: list<Exercise>(data.exercises),
-    plans: list<StoredPlan>(data.plans),
-    sessions: list<LegacyRow>(data.sessions).map((r) => ({ ...r, id: mid(r.id) }) as unknown as Session),
-    sets: list<LegacyRow>(data.sets).map((r) => ({ ...r, id: mid(r.id), sessionId: mid(r.sessionId) }) as unknown as SetEntry),
-    flags: list<Flag>(data.flags),
-    settings: list<Setting>(data.settings),
-    measures: list<LegacyRow>(data.measures).map((r) => ({ ...r, id: mid(r.id) }) as unknown as Measure),
-    skips: list<Skip>(data.skips),
-    analyses: Array.isArray(data.analyses) ? list<Analysis>(data.analyses) : undefined,
-    photos: data.photos ? list<LegacyRow>(data.photos).map((r) => ({ ...r, id: mid(r.id) }) as unknown as Photo) : undefined,
-  };
-}
-
-/**
- * Grava `data` substituindo o que existe: o que não está no backup é apagado (vira lápide e
- * some também nos outros aparelhos). Fotos só são trocadas se o backup tiver fotos.
- */
-export async function replaceAll(data: BackupData, opts: { keepDeviceSettings?: boolean } = {}): Promise<void> {
-  const tables = [db.exercises, db.plans, db.sessions, db.sets, db.flags, db.settings, db.measures, db.skips, db.analyses, db.photos];
-  await db.transaction("rw", tables, async () => {
-    const put = async <T, K extends keyof T>(table: EntityTable<T, K>, rows: T[], key: (r: T) => string, protect = (_k: string) => false) => {
-      const keep = new Set(rows.map(key));
-      const existing = ((await table.toCollection().primaryKeys()) as unknown as string[]).map(String);
-      await table.bulkDelete(existing.filter((k) => !keep.has(k) && !protect(k)) as never);
-      if (rows.length) await table.bulkPut(rows.map((r) => plain(r as object) as T));
-    };
-    // biblioteca: só os exercícios criados ou editados (os iguais à biblioteca do app não sobem)
-    const changed = data.exercises.filter(differsFromLibrary);
-    if (changed.length) await db.exercises.bulkPut(changed.map(plain));
-    // plano que o esquema atual não reconhece fica como veio (melhor guardar do que perder)
-    await put(db.plans, data.plans.map((p) => { const r = planSchema.safeParse(p.plan); return { ...p, plan: r.success ? r.data : p.plan }; }), (r) => r.id);
-    await put(db.sessions, data.sessions, (r) => r.id);
-    await put(db.sets, data.sets, (r) => r.id);
-    await put(db.flags, data.flags, (r) => r.exercise);
-    // ajustes do aparelho (id dos lembretes, vibração…) ficam como estão — a não ser na migração,
-    // que é o mesmo aparelho (keepDeviceSettings)
-    const fromBackup = opts.keepDeviceSettings ? data.settings : data.settings.filter((r) => !LOCAL_SETTINGS.has(r.key));
-    await put(db.settings, fromBackup, (r) => r.key, (k) => !opts.keepDeviceSettings && LOCAL_SETTINGS.has(k));
-    await put(db.measures, data.measures, (r) => r.id);
-    await put(db.skips, data.skips, (r) => r.date);
-    if (data.analyses) await put(db.analyses, data.analyses, (r) => r.id);
-    if (data.photos) await put(db.photos, data.photos, (r) => r.id);
-  });
-}
-
-export async function importBackup(text: string): Promise<void> {
-  const raw = JSON.parse(text);
-  if (raw?.format !== BACKUP_FORMAT && raw?.format !== LEGACY_BACKUP_FORMAT) throw new Error(`Arquivo não é um backup do app (${BACKUP_FORMAT}).`);
-  // fotos convertidas antes da transação (fetch de data URL não pode rodar dentro dela)
-  if (raw.photos)
-    raw.photos = await Promise.all(raw.photos.map(async (p: Photo & { blob: string; thumb: string }) => ({ ...p, blob: await (await fetch(p.blob)).blob(), thumb: await (await fetch(p.thumb)).blob() })));
-  await replaceAll(fromLegacy(raw));
-}
-
-/* ---------------- relatório para o Claude ---------------- */
-
-export const LOG_FORMAT = "app-treino/log@1";
-
-/** Resumo compacto das sessões no período, para colar no chat do Claude. */
-export async function exportLog(from: string, to: string = isoDay()): Promise<string> {
-  const sessions = (await db.sessions.where("date").between(from, to, true, true).toArray())
-    .filter((s) => s.status === "done")
-    .sort((a, b) => a.startedAt - b.startedAt);
-  const out = [];
-  for (const s of sessions) {
-    const sets = await db.sets.where({ sessionId: s.id }).toArray();
-    out.push({
-      date: s.date,
-      week: s.week,
-      day: `${s.dayKey} — ${s.dayName}`,
-      deload: s.deload || undefined,
-      durationMin: s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) : undefined,
-      estimatedMin: s.estimatedMin,
-      avgRestSec: avgRestSec(sets.filter((x) => !x.mode)) ?? undefined,
-      checkin: s.checkin ? checkinText(s.checkin) : undefined,
-      coach: s.checkin?.changes?.length ? s.checkin.changes.map(changeText) : undefined,
-      goals: s.checkin?.goals?.map(goalText),
-      fatigue: s.fatigue,
-      pains: s.pains?.length ? s.pains : undefined,
-      painNextMorning: s.painAfter,
-      notes: s.notes || undefined,
-      exercises: s.exercises.map((e, i) => {
-        const done = sets.filter((x) => x.exOrder === i && x.done).sort((a, b) => a.setIndex - b.setIndex);
-        const base = {
-          name: e.name,
-          block: e.block && e.block !== "main" ? e.block : undefined,
-          planned: e.plannedName !== e.name ? e.plannedName : undefined,
-          skipped: e.skipped || !done.length || undefined,
-        };
-        if (e.kind === "cardio") return { ...base, cardio: done[0]?.cardio };
-        const timed = e.kind === "mobility" && done.some((x) => timedSeconds(x.targetReps) != null);
-        return {
-          ...base,
-          confirmedOnly: done.filter((x) => x.auto).length || undefined,
-          sets: done
-            .filter((x) => x.kind === "work")
-            .map((x) => (timed ? `${x.reps ?? "?"} s` : `${x.kg ?? "PC"}×${fmtReps(x)}${x.rir != null ? ` @${x.rir}RIR` : ""}`)),
-        };
-      }),
-    });
-  }
-  const measures = (await db.measures.where("date").between(from, to, true, true).sortBy("date")).map((m) => ({
-    date: m.date,
-    [m.type]: m.value,
-    ...(m.note ? { note: m.note } : {}),
-  }));
-  const skips = await db.skips.where("date").between(from, to, true, true).toArray();
-  // composição (massa magra/gordura/FFMI) nas datas com medida; usa também as medidas até 30 dias antes do período
-  const settings = await getSettings();
-  const upTo = (await db.measures.where("date").belowOrEqual(to).sortBy("date"));
-  const ofType = (t: MeasureType) => upTo.filter((m) => m.type === t);
-  const composition = compositionSeries(ofType("peso"), settings.heightCm, { bodyFat: ofType("gordura"), waist: ofType("cintura"), neck: ofType("pescoco"), hip: ofType("quadril") }, settings.sex ?? "m")
-    .filter((c) => c.date >= from)
-    .map((c) => ({ date: c.date, weight: c.weight, bodyFat: c.bodyFat, method: c.source, leanKg: c.lean, fatKg: c.fat, ffmi: c.ffmi }));
-  return JSON.stringify(
-    { format: LOG_FORMAT, from, to, sessions: out, measures: measures.length ? measures : undefined, composition: composition.length ? composition : undefined, notTrained: skips.length ? skips.map((s) => ({ date: s.date, day: s.dayKey, reason: s.reason })) : undefined },
-    null,
-    1,
-  );
-}
-
-/* ---------------- programas montados no app ---------------- */
 
 /** Salva (cria ou substitui) um programa montado/editado no app. Mesma rota da importação. */
 export async function savePlan(plan: Plan, activate = false): Promise<void> {
@@ -949,133 +592,13 @@ export async function addCustomExercise(e: Pick<Exercise, "name" | "group" | "eq
   await db.exercises.add({ ...e, name, blocks: [], vetoed: false, custom: true });
 }
 
-/* ---------------- treino livre e edição na hora ---------------- */
-
-export async function startFreestyle(date: string): Promise<string> {
-  const id = newId();
-  await db.sessions.add({
-    id,
-    planId: "livre",
-    week: 0,
-    dayKey: "L",
-    dayName: "Treino livre",
-    color: "#FF8A3D",
-    date,
-    startedAt: startTimeFor(date),
-    status: "active",
-    freestyle: true,
-    deload: false,
-    exercises: [],
-  });
-  return id;
-}
-
-/** Acrescenta um exercício ao fim da sessão, com séries vazias prontas para preencher. */
-export async function addExerciseToSession(session: Session, name: string, opts: { sets: number; reps: number | string; restSec: number; rir?: string; perSide?: boolean }): Promise<void> {
-  await db.transaction("rw", db.sessions, db.sets, db.exercises, async () => {
-    const fresh = (await db.sessions.get(session.id))!;
-    const exOrder = fresh.exercises.length;
-    const info = await db.exercises.get(name);
-    const kind = info?.kind && info.kind !== "strength" ? info.kind : undefined;
-    await db.sessions.update(session.id, {
-      exercises: [
-        ...fresh.exercises,
-        { name, plannedName: name, restSec: opts.restSec, rir: opts.rir, perSide: opts.perSide, kind, machine: kind === "cardio" ? info?.machine ?? guessMachine(name) : undefined },
-      ],
-    });
-    // cardio é uma sessão só (as métricas vão nela)
-    await db.sets.bulkAdd(
-      Array.from({ length: kind === "cardio" ? 1 : opts.sets }, (_, setIndex) => ({
-        id: newId(),
-        sessionId: session.id,
-        exOrder,
-        exercise: name,
-        setIndex,
-        kind: "work" as const,
-        targetKg: null,
-        targetReps: opts.reps,
-        kg: null,
-        reps: typeof opts.reps === "number" ? opts.reps : null,
-        rir: null,
-        done: false,
-        mode: kind,
-      })),
-    );
-  });
-}
-
-/** Remove um exercício da sessão (e suas séries), renumerando os seguintes. */
-export async function removeExerciseFromSession(session: Session, exOrder: number): Promise<void> {
-  await db.transaction("rw", db.sessions, db.sets, async () => {
-    const fresh = (await db.sessions.get(session.id))!;
-    await db.sets.where({ sessionId: session.id }).filter((s) => s.exOrder === exOrder).delete();
-    await db.sets
-      .where({ sessionId: session.id })
-      .filter((s) => s.exOrder > exOrder)
-      .modify((s) => {
-        s.exOrder -= 1;
-      });
-    await db.sessions.update(session.id, { exercises: fresh.exercises.filter((_, i) => i !== exOrder) });
-  });
-}
-
-/** Nova ordem dos exercícios do treino (`order[k]` = índice antigo do k-ésimo); as séries acompanham. */
-export async function reorderSessionExercises(session: Session, order: readonly number[]): Promise<void> {
-  await db.transaction("rw", db.sessions, db.sets, async () => {
-    const fresh = (await db.sessions.get(session.id))!;
-    if (order.length !== fresh.exercises.length || new Set(order).size !== order.length) throw new Error("Ordem inválida.");
-    const pos = new Map(order.map((old, k) => [old, k]));
-    await db.sets.where({ sessionId: session.id }).modify((s) => {
-      s.exOrder = pos.get(s.exOrder) ?? s.exOrder;
-    });
-    await db.sessions.update(session.id, { exercises: order.map((old) => fresh.exercises[old]) });
-  });
-}
-
-/** Desfaz `removeExerciseFromSession`: põe o exercício e as séries dele de volta no lugar. */
-export async function restoreSessionExercise(sessionId: string, exOrder: number, exercise: Session["exercises"][number], sets: SetEntry[]): Promise<void> {
-  await db.transaction("rw", db.sessions, db.sets, async () => {
-    const fresh = (await db.sessions.get(sessionId))!;
-    await db.sets.where({ sessionId }).filter((s) => s.exOrder >= exOrder).modify((s) => {
-      s.exOrder += 1;
-    });
-    await db.sets.bulkPut(sets.map((s) => ({ ...s, exOrder })));
-    const list = [...fresh.exercises];
-    list.splice(exOrder, 0, exercise);
-    await db.sessions.update(sessionId, { exercises: list });
-  });
-}
-
-export async function removeSet(id: string): Promise<void> {
-  await db.sets.delete(id);
-}
-
-/** Série a mais num treino já feito (edição depois): copia a carga/reps da última e já entra como feita. */
-export async function addDoneSet(session: Session, exOrder: number): Promise<void> {
-  const existing = await db.sets.where({ sessionId: session.id }).filter((s) => s.exOrder === exOrder).sortBy("setIndex");
-  const last = existing.filter((s) => s.kind === "work").at(-1) ?? existing.at(-1);
-  await db.sets.add({
-    id: newId(),
-    sessionId: session.id,
-    exOrder,
-    exercise: session.exercises[exOrder].name,
-    setIndex: (existing.at(-1)?.setIndex ?? -1) + 1,
-    kind: "work",
-    targetKg: null,
-    targetReps: last?.targetReps ?? "",
-    kg: last?.kg ?? null,
-    reps: last?.reps ?? null,
-    rir: last?.rir ?? null,
-    done: true,
-    completedAt: session.endedAt ?? Date.now(),
-    mode: last?.mode,
-  });
-}
-
-/* ---------------- medidas ---------------- */
-
 export async function addMeasure(m: Omit<Measure, "id">): Promise<void> {
   await db.measures.add({ ...m, id: newId() });
+}
+
+/** Reagenda os lembretes em segundo plano (treino feito/pulado muda os avisos). */
+export function resync(): void {
+  import("./push").then((m) => m.syncReminders()).catch(() => undefined);
 }
 
 /* ---------------- dias não treinados ---------------- */

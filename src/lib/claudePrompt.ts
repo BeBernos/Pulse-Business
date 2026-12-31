@@ -20,9 +20,12 @@ export const PROMPT_FOR_CLAUDE = `Quando eu pedir um plano de treino para o meu 
 - "handle" = qual puxador do kit anatômico usar (obrigatório em cabo/puxada).
 - Cores dos dias: nunca verde.
 - Supersets: mesmo "superset" (ex.: "S1") em exercícios consecutivos; o descanso do último vale para a rodada.
+- Os dias de "schedule" dizem QUANDO treinar; QUAL treino é uma fila: o app oferece o que está há mais tempo sem ser feito, então um treino perdido não some, vem no próximo dia de treino. Não conte com um treino caindo sempre no mesmo dia da semana.
 - Divisão: "schedule" por dia da semana, OU "rotation": { "pattern": ["A","B","C",null] } para ciclo (null = descanso).
 - startDate em AAAA-MM-DD; a semana 1 é a semana (seg–dom) que contém essa data.
 - Ciclo (bloco): de 4 a 6 semanas, com a última de deload ("deloadWeeks": [última]) e "goal" com o objetivo do ciclo em UMA frase mensurável (ex.: "Barbell Deadlift 150 kg × 3 e deltoide lateral 16 séries/semana"). No fim do ciclo o app pede a revisão comparando com esse objetivo. O app avisa (não bloqueia) fora disso.
+- Bloco mais longo que 6 semanas só com deload planejado a cada 4 a 6 semanas (ex.: 12 semanas com "deloadWeeks": [6, 12]), nunca só no começo. Nada de pico de carga na última semana sem deload depois. Quando o bloco acaba, o app para a agenda e só oferece treino leve até o próximo começar.
+- Metas a partir do que foi FEITO, não do plano anterior: volume por músculo perto das séries por semana que eu fiz de verdade ("blocos" do contexto, no máximo uns 20% a mais), número de dias que eu consegui treinar, e cargas iniciais das minhas cargas recentes.
 - Metas de volume do bloco em "volumeTargets": séries por semana por músculo (principal 1, secundário ½), com os ids: peito_sup, peito, delt_ant, delt_lat, delt_post, manguito, dorsal, costas_media, trapezio_sup, lombar, biceps, braquial, triceps, antebraco, abdomen, obliquos, gluteo, gluteo_medio, quadriceps, posterior, adutores, gastrocnemio, soleo. Ex.: { "delt_lat": 16, "peito_sup": 10 }.
 - Explique as escolhas DENTRO do JSON (o app mostra): "rationale" do bloco (summary = a lógica do bloco; priorities = músculos/áreas a melhorar e por quê; method = séries, repetições, RIR, descanso e progressão e por quê), "focus" em cada dia e "why" em cada exercício principal (por que ele, por que essas séries/reps).
 - Aquecimento/volta à calma com exercícios da biblioteca (grupo Mobilidade): "block": "warmup" ou "cooldown", em ordem no início/fim do dia. Alongamento por tempo: reps "30 s" (perSide=true se for por lado).
@@ -51,7 +54,7 @@ export const PROMPT_FOR_CLAUDE = `Quando eu pedir um plano de treino para o meu 
         { "name": "Doorway Chest Stretch", "block": "cooldown", "sets": 1, "reps": "30 s", "perSide": true, "restSec": 0 }
       ] }
   ],
-  "restrictions": [ { "exercise": "Lying Triceps Extension with a Barbell", "type": "vetoed", "reason": "cotovelo direito" } ],
+  "restrictions": [ { "exercise": "Lying Triceps Extension with a Barbell", "type": "vetoed", "reason": "motivo do veto" } ],
   "rationale": { "summary": "...", "priorities": [ { "area": "Deltoide lateral", "why": "..." } ], "method": "..." },
   "volumeTargets": { "delt_lat": 16, "peito_sup": 10 },
   "notes": ["..."]

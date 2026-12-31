@@ -17,7 +17,7 @@ O app **não extrapola cargas**. Toda carga que muda de semana para semana (agac
     "id": "2026-nov-jan",                    // único; reimportar o mesmo id substitui o plano
     "name": "Nov–Jan 2026 · Upper/Lower",
     "startDate": "2026-10-26",               // AAAA-MM-DD. A semana 1 é a semana seg–dom que contém esta data
-    "weeks": 6,                              // ciclo de 4 a 6 semanas (Pulse 2; fora disso o app avisa)
+    "weeks": 6,                              // ciclo de 4 a 6 semanas; mais longo só com deload a cada 4 a 6 (o app avisa)
     "deloadWeeks": [6],                      // semanas de deload (a última do ciclo; sem nenhuma o app avisa)
     "weekLabels": { "1": "C1 · Tipo 1" },    // rótulo por semana (opcional)
     "goal": "Barbell Deadlift 150 kg × 3",   // objetivo do ciclo em uma frase (sem ele o app avisa); a revisão do fim compara com ele
@@ -86,7 +86,7 @@ O app **não extrapola cargas**. Toda carga que muda de semana para semana (agac
   "note": "texto opcional mostrado no treino" }
 ```
 
-A rampa vira séries de aquecimento (A1, A2…) com montagem de anilhas. Semanas sem entrada em `byWeek` caem no `sets`/`reps`/`kg` padrão.
+A rampa vira séries de aquecimento (A1, A2…) com montagem de anilhas. Sem `ramp`, o 1º exercício do treino com `main: true` ganha uma automática no app (50% × 8, 70% × 5, 85% × 2 da última carga). Semanas sem entrada em `byWeek` caem no `sets`/`reps`/`kg` padrão.
 
 ### Cardio com métricas
 
@@ -108,7 +108,11 @@ Planos antigos (sem `block`/`cardio`) continuam válidos.
 
 Erros (bloqueiam a importação): JSON inválido, campo obrigatório ausente, `schedule` apontando para dia inexistente, `key` duplicada, deload fora do bloco, superset fora de sequência ou com 1 exercício só.
 
-Avisos (não bloqueiam): exercício ou substituto fora da biblioteca, exercício **vetado** programado, `byWeek` fora do intervalo do bloco.
+Avisos (não bloqueiam): exercício ou substituto fora da biblioteca, exercício **vetado** programado, `byWeek` fora do intervalo do bloco, ciclo com menos de 4 semanas ou com mais de 6 seguidas sem deload, ciclo sem objetivo.
+
+## Começo e fim do bloco
+
+`startDate` no futuro: o plano pode ser importado antes; o bloco em andamento segue até a véspera e a troca é automática. Depois da última semana a agenda para; o que for treinado usa as cargas da última semana de deload (ou da 1ª), com as séries de deload, nunca as da última semana.
 
 ## Relatório de volta (`app-treino/log@1`)
 

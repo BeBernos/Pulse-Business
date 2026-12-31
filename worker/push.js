@@ -1,7 +1,7 @@
 // Avisos por notificação (Web Push): cadastro dos aparelhos, lembretes do cron e o fim do descanso com a tela apagada.
 // A chave VAPID é gerada no 1º uso e fica no KV. Tudo exige o login do app, menos a chave pública.
 import { json, requireUser } from "./auth.js";
-import { capDevices, cleanRegistration, cleanSub, splitDue } from "./logic.js";
+import { MAX_DEVICES, cleanRegistration, cleanSub, splitDue } from "./logic.js";
 import { database } from "./schema.js";
 import { generateVapid, sendPush } from "./webpush.js";
 
@@ -53,10 +53,13 @@ export async function handlePush(req, env, url) {
   if (req.method === "POST" && path === "register") {
     const reg = cleanRegistration(body);
     if (!reg) return json({ error: "Cadastro inválido." }, 400, headers);
-    const devices = await getJSON(env, "devices", {});
-    if (devices[reg.id] && !mine(devices[reg.id])) return json({ error: "Este aparelho está cadastrado em outra conta." }, 409, headers);
-    devices[reg.id] = { ...reg, user: user.id };
-    await env.KV.put("devices", JSON.stringify(capDevices(devices)));
+    const DB = await database(env);
+    const cur = await DB.prepare(`SELECT user_id AS user FROM push_devices WHERE id = ?`).bind(reg.id).first();
+    if (cur && !mine(cur)) return json({ error: "Este aparelho está cadastrado em outra conta." }, 409, headers);
+    await DB.batch([
+      DB.prepare(`INSERT OR REPLACE INTO push_devices (id, user_id, sub, events, next_at, updated) VALUES (?, ?, ?, ?, ?, ?)`).bind(reg.id, user.id, JSON.stringify(reg.sub), JSON.stringify(reg.events), reg.events[0]?.at ?? null, reg.updated),
+      DB.prepare(`DELETE FROM push_devices WHERE user_id = ?1 AND id NOT IN (SELECT id FROM push_devices WHERE user_id = ?1 ORDER BY updated DESC LIMIT ?2)`).bind(user.id, MAX_DEVICES),
+    ]);
     return json({ ok: true, scheduled: reg.events.length }, 200, headers);
   }
 
@@ -82,11 +85,7 @@ export async function handlePush(req, env, url) {
   }
 
   if (req.method === "DELETE" && /^[\w-]{8,64}$/.test(path)) {
-    const devices = await getJSON(env, "devices", {});
-    if (mine(devices[path])) {
-      delete devices[path];
-      await env.KV.put("devices", JSON.stringify(devices));
-    }
+    await (await database(env)).prepare(`DELETE FROM push_devices WHERE id = ? AND (user_id IS NULL OR user_id = ?)`).bind(path, user.id).run();
     return json({ ok: true }, 200, headers);
   }
   return json({ error: "Rota não encontrada." }, 404, headers);
@@ -120,25 +119,33 @@ export class Descanso {
   }
 }
 
+/** Aparelhos cadastrados antes da v1.53.0 (no KV) passam para o banco, uma vez. */
+async function fromKV(env, DB) {
+  const old = await getJSON(env, "devices", null);
+  if (!old) return;
+  const rows = Object.values(old).map((d) => DB.prepare(`INSERT OR IGNORE INTO push_devices (id, user_id, sub, events, next_at, updated) VALUES (?, ?, ?, ?, ?, ?)`).bind(d.id, d.user ?? null, JSON.stringify(d.sub), JSON.stringify(d.events ?? []), d.events?.[0]?.at ?? null, d.updated ?? 0));
+  if (rows.length) await DB.batch(rows);
+  await env.KV.delete("devices");
+}
+
 export async function tick(env, scheduledTime) {
-  const devices = await getJSON(env, "devices", {});
-  const list = Object.values(devices);
-  if (!list.length) return;
-  // janela de 15 min: cobre atraso do cron sem duplicar (aviso enviado sai da lista)
+  const DB = await database(env);
+  await fromKV(env, DB);
+  // janela de 15 min: cobre atraso do cron
   const from = scheduledTime - 15 * 60_000;
-  let changed = false;
-  for (const d of list) {
-    const { due, rest } = splitDue(d.events ?? [], from, scheduledTime);
-    if (!due.length) continue;
-    changed = true;
-    d.events = rest;
+  const { results } = await DB.prepare(`SELECT id, user_id AS user, sub, events FROM push_devices WHERE next_at <= ?`).bind(scheduledTime).all();
+  for (const d of results) {
+    const { due, rest } = splitDue(JSON.parse(d.events), from, scheduledTime);
+    // tira da fila ANTES de enviar, e só se o aparelho não mandou uma lista nova nesse meio-tempo: nada sai duas vezes
+    const claim = await DB.prepare(`UPDATE push_devices SET events = ?, next_at = ? WHERE id = ? AND events = ?`).bind(JSON.stringify(rest), rest[0]?.at ?? null, d.id, d.events).run();
+    if (!claim.meta.changes) continue;
+    const sub = JSON.parse(d.sub);
     for (const e of due) {
-      const r = await push(env, d, e);
+      const r = await push(env, { sub, user: d.user }, e);
       if (r.gone) {
-        delete devices[d.id];
+        await DB.prepare(`DELETE FROM push_devices WHERE id = ? AND sub = ?`).bind(d.id, d.sub).run();
         break;
       }
     }
   }
-  if (changed) await env.KV.put("devices", JSON.stringify(devices));
 }

@@ -2,7 +2,8 @@ import { useDeferredValue, useState } from "react";
 import type { Exercise } from "../db";
 import { useLibrary, useSettings } from "../hooks";
 import { groupsFor, norm } from "../lib/groups";
-import { BodyFigure } from "./BodyFigure";
+import { BodyLines } from "./BodyLines";
+import { splitHeat } from "../lib/heat";
 import { Icon } from "./Icon";
 import { ExThumb } from "./ExThumb";
 import { Sheet } from "./ui";
@@ -78,7 +79,7 @@ export function ExercisePicker({ open, onClose, onPick, multi = false, title = t
             {groupsFor(settings?.focus).map((g) => (
               <button key={g.name} className="card tap center" style={{ padding: "10px 6px" }} onClick={() => setGroup(g.name)}>
                 <div style={{ display: "flex", justifyContent: "center", height: 74, overflow: "hidden" }}>
-                  <BodyFigure side={g.side} selected={new Set(g.muscles)} width={46} decorative />
+                  <BodyLines side={g.side} heat={splitHeat({ primary: g.muscles, support: [] })} width={31} decorative />
                 </div>
                 <div className="small bold" style={{ marginTop: 6 }}>{tr(g.name)}</div>
                 <div className="tiny dim">{library?.filter((e) => e.group === g.name).length ?? 0}</div>

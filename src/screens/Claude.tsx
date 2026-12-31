@@ -3,9 +3,13 @@ import { useState } from "react";
 import { Icon } from "../components/Icon";
 import { AsyncButton, BackHeader, Empty, Section, Sheet, copyText, toast, toastError, toastUndo } from "../components/ui";
 import { GestureList } from "../components/GestureList";
-import { db, exportLog, saveAnalysis } from "../db";
+import { db, getSettings, saveAnalysis } from "../db";
+import { doneSets } from "../sessions";
+import { exportLog } from "../report";
 import { useActivePlan, useSettings, useToday } from "../hooks";
 import { freeTextAnalysis, parseAnalysis, planContext, PROJECT_INSTRUCTIONS, shareMessage, TREND_LABEL, type Analysis } from "../lib/analysis";
+import { blockFacts, blockPair } from "../lib/insights";
+import { strengthSets } from "../lib/analytics";
 import { addDays, fmtShort, mondayOf, weekOf, weekRange } from "../lib/calendar";
 import { back, go, href } from "../router";
 
@@ -22,6 +26,23 @@ async function shareOrCopy(text: string, title: string): Promise<"shared" | "cop
     }
   }
   return (await copyText(text)) ? "copied" : "failed";
+}
+
+/** Números do bloco e do anterior, para a revisão do fim do ciclo. */
+async function reviewBlocks(id: string, today: string) {
+  const of = (type: string) => db.measures.where("type").equals(type).toArray();
+  const sessions = await db.sessions.where("status").equals("done").toArray();
+  const lib = new Map((await db.exercises.toArray()).map((e) => [e.name, e.muscles]));
+  return blockPair(await db.plans.toArray(), id, {
+    today,
+    sessions,
+    sets: strengthSets(await doneSets(), sessions),
+    skipped: new Set((await db.skips.toArray()).map((s) => s.date)),
+    weights: await of("peso"),
+    waist: await of("cintura"),
+    short: (await getSettings()).shortWeeks,
+    musclesOf: (n) => lib.get(n),
+  });
 }
 
 const isTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
@@ -41,7 +62,9 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
   const settings = useSettings();
   const list = useLiveQuery(() => db.analyses.orderBy("createdAt").reverse().toArray(), []);
   const blockRange = stored?.plan ? { from: weekRange(stored.plan, 1).start, to: weekRange(stored.plan, stored.plan.block.weeks).end } : null;
-  const [period, setPeriod] = useState(wholeBlock && blockRange ? 4 : 0);
+  // o plano chega depois do primeiro desenho: "Bloco inteiro" é decidido a cada desenho, não no estado inicial
+  const [picked, setPeriod] = useState<number | null>(null);
+  const period = picked ?? (wholeBlock && blockRange ? 4 : 0);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [setup, setSetup] = useState(false);
@@ -59,8 +82,9 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
   async function send() {
     const report = await exportLog(o.from, o.to);
     const plan = stored?.plan;
+    const review = !!blockRange && o.from === blockRange.from;
     // "Bloco inteiro" = revisão do fim do ciclo (comparar com o objetivo e gravar ligada ao bloco)
-    const msg = shareMessage(report, planContext(plan, plan ? weekOf(plan, today) : undefined), settings?.name, !!blockRange && o.from === blockRange.from);
+    const msg = shareMessage(report, planContext(plan, plan ? weekOf(plan, today) : undefined), settings?.name, review, review ? blockFacts(await reviewBlocks(stored!.id, today)) : undefined);
     const r = await shareOrCopy(msg, tr("Pulse · treino {0}–{1}", fmtShort(o.from), fmtShort(o.to)));
     if (r === "copied") toast(tr("Copiado! Cole numa conversa do Claude."));
     else if (r === "failed") toast(tr("Não consegui compartilhar nem copiar."));
@@ -179,7 +203,7 @@ function ClaudeHome({ wholeBlock }: { wholeBlock?: boolean }) {
 }
 
 function AnalysisDetail({ id }: { id: string }) {
-  const a = useLiveQuery(() => db.analyses.get(id), [id]);
+  const a = useLiveQuery(async () => (await db.analyses.get(id)) ?? null, [id]);
   const [confirm, setConfirm] = useState(false);
   if (a === undefined) return <div className="screen" />;
   if (!a) return <div className="screen"><BackHeader title={tr("Análise não encontrada")} onBack={() => go("claude")} /></div>;

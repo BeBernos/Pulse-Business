@@ -40,9 +40,3 @@ export function splitDue(events, from, to) {
   for (const e of events) (e.at > from && e.at <= to ? due : e.at > to ? rest : []).push(e);
   return { due, rest };
 }
-
-/** Mantém no máximo MAX_DEVICES aparelhos (descarta os atualizados há mais tempo). */
-export function capDevices(devices) {
-  const list = Object.values(devices).sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0)).slice(0, MAX_DEVICES);
-  return Object.fromEntries(list.map((d) => [d.id, d]));
-}

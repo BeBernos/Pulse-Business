@@ -5,8 +5,8 @@ import { ExThumb } from "../components/ExThumb";
 import { GestureList } from "../components/GestureList";
 import { Icon } from "../components/Icon";
 import { AsyncButton, BackHeader, Section, Segmented, Sheet, Stepper, Toggle, toast, toastError, toastUndo } from "../components/ui";
-import { db, dayColor, deletePlan, savePlan, setSetting, type Exercise } from "../db";
-import { useLibrary, useSettings, useToday } from "../hooks";
+import { activatePlan, db, dayColor, deletePlan, savePlan, type Exercise } from "../db";
+import { useActivePlan, useLibrary, useSettings, useToday } from "../hooks";
 import { addDay, DAY_PALETTE, defaultsFor, linkSuperset, moveItem, removeDay, unlinkSuperset, updateDay, validate } from "../lib/builder";
 import { fmtShort, isDeload, planOn, weekLabel, weekOf, weekRange } from "../lib/calendar";
 import { guessMachine, MACHINE_LABEL, MACHINE_METRICS, METRICS as CARDIO_METRICS, type CardioMetric } from "../lib/cardio";
@@ -27,7 +27,7 @@ const WD: { key: Weekday; label: string }[] = [
 
 /** Carrega o plano do banco e salva cada alteração (validada) na hora. */
 function usePlanEditor(id: string) {
-  const stored = useLiveQuery(() => db.plans.get(id), [id]);
+  const stored = useLiveQuery(async () => (await db.plans.get(id)) ?? null, [id]);
   const update = async (fn: (p: Plan) => Plan) => {
     const current = (await db.plans.get(id))?.plan;
     if (!current) return;
@@ -43,17 +43,18 @@ function usePlanEditor(id: string) {
 export function ProgramEditor({ id }: { id: string }) {
   const { stored, plan, update } = usePlanEditor(id);
   const settings = useSettings();
+  const current = useActivePlan();
   const [daySheet, setDaySheet] = useState<Weekday | number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (stored === undefined) return <div className="screen" />;
   if (!plan) return <div className="screen"><BackHeader title={tr("Programa não encontrado")} onBack={() => go("treinos")} /></div>;
-  const isActive = settings?.activePlanId === id;
+  const isActive = settings?.activePlanId === id || current?.id === id;
   const mode = plan.rotation ? "rotation" : "week";
 
   return (
     <div className="screen">
-      <BackHeader eyebrow={isActive ? tr("Programa ativo") : tr("Programa")} title={plan.block.name} onBack={() => back("treinos")} right={!isActive ? <AsyncButton className="btn sm tonal" busyLabel="…" onClick={async () => { await setSetting("activePlanId", id); toast(tr("Programa ativado")); }}>{tr("Ativar")}</AsyncButton> : undefined} />
+      <BackHeader eyebrow={isActive ? tr("Programa ativo") : tr("Programa")} title={plan.block.name} onBack={() => back("treinos")} right={!isActive ? <AsyncButton className="btn sm tonal" busyLabel="…" onClick={async () => { const start = await activatePlan(id); toast(start ? tr("{0} começa sozinho em {1}", plan.block.name, fmtShort(start)) : tr("Programa ativado")); }}>{tr("Ativar")}</AsyncButton> : undefined} />
 
       <div className="stack">
         <label className="field">

@@ -226,6 +226,17 @@ describe("agenda de treino para a Mesa", () => {
     expect(agendaDoPlano(plan, "2026-12-01", "06:00")).toEqual([]); // bloco já acabou
   });
 
+  it("o nome do treino segue a fila: o que ficou sem fazer vem primeiro; o já feito hoje é o de hoje", async () => {
+    const { agendaDoPlano } = await import("./ponte.js");
+    const { parsePlan } = await import("../src/lib/plan.ts");
+    const seed = await import("../src/data/seed-plan.json");
+    const { plan } = parsePlan(JSON.stringify(seed.default));
+    const nome = (k) => plan.days.find((d) => d.key === k).name;
+    const done = [["A", "2026-09-28"], ["B", "2026-09-29"], ["C", "2026-10-01"], ["D", "2026-10-02"]].map(([dayKey, date]) => ({ dayKey, date }));
+    expect(agendaDoPlano(plan, "2026-10-05", "06:00", { done }).slice(0, 2).map((o) => o.v)).toEqual([`1|06:00|${nome("E")}`, `1|06:00|${nome("A")}`]);
+    expect(agendaDoPlano(plan, "2026-10-05", "06:00", { done: [...done, { dayKey: "E", date: "2026-10-05", dayName: "Feito" }] }).slice(0, 2).map((o) => o.v)).toEqual(["1|06:00|Feito", `1|06:00|${nome("A")}`]);
+  });
+
   it("vai pela ponte quando o plano ativo muda, e no máximo uma vez por dia", async () => {
     const kv = new Map();
     env.KV = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => void kv.set(k, v) };

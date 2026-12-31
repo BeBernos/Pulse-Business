@@ -49,3 +49,26 @@ export function avgRestSec(sets: { kind: string; done: boolean; completedAt?: nu
   if (gaps.length < 2) return null;
   return Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length / 1000);
 }
+
+/** Pausa maior que isto no meio do treino (celular esquecido, almoço) conta só até aqui. */
+const MAX_PAUSE_MS = 20 * 60_000;
+
+/**
+ * Tempo de treino de verdade, para médias e ritmo: do começo à última série, sem as pausas longas (no cardio vale o
+ * tempo dele + 10 min). `null` = não dá para saber: quase todas as séries marcadas de uma vez (treino lançado de novo,
+ * como os 2 min de 18/12). Registro de outro dia tem as horas das séries fora do treino: vale a duração que a pessoa deu.
+ */
+export function trainedMs(s: { startedAt: number; endedAt?: number; estimatedMin?: number }, sets: readonly { done: boolean; completedAt?: number; cardio?: { min?: number } }[]): number | null {
+  if (!s.endedAt) return null;
+  const wall = s.endedAt - s.startedAt;
+  const done = sets.filter((x) => x.done && x.completedAt).sort((a, b) => a.completedAt! - b.completedAt!);
+  if (!done.length || done.some((x) => x.completedAt! < s.startedAt || x.completedAt! > s.endedAt! + 60_000)) return wall;
+  let t = 0;
+  let prev = s.startedAt;
+  for (const x of done) {
+    t += Math.min(x.completedAt! - prev, x.cardio?.min ? (x.cardio.min + 10) * 60_000 : MAX_PAUSE_MS);
+    prev = x.completedAt!;
+  }
+  t += Math.min(s.endedAt - prev, MAX_PAUSE_MS);
+  return done.length >= 6 && t < ((s.estimatedMin ?? 60) * 60_000) / 4 ? null : t;
+}

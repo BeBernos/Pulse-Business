@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import seed from "../data/seed-plan.json";
 import { LIBRARY as library } from "./library";
-import { addDays, blockStatus, keepPast, mondayOf, nextTrainingDay, planOn, scheduledDay, weekLabel, weekOf } from "./calendar";
+import { addDays, blockStatus, keepPast, mondayOf, planOn, scheduledDay, weekLabel, weekOf } from "./calendar";
 import { avgRestSec, e1rm } from "./metrics";
 import { parsePlan, planSchema } from "./plan";
 import { PLATE_COLORS, plateLoad } from "./plates";
@@ -35,8 +35,6 @@ describe("calendário (regressões do dashboard antigo)", () => {
     expect(scheduledDay(plan, "2026-10-19")?.key).toBe("A");
     expect(scheduledDay(plan, "2026-10-21")).toBeNull();
     expect(scheduledDay(plan, "2026-10-22")?.key).toBe("C");
-    expect(nextTrainingDay(plan, "2026-10-18")).toMatchObject({ date: "2026-10-19", day: { key: "A" } });
-    expect(nextTrainingDay(plan, "2026-10-21")).toMatchObject({ date: "2026-10-22", day: { key: "C" } });
   });
   it("rótulos de semana", () => {
     expect(weekLabel(plan, 7)).toBe("Deload");

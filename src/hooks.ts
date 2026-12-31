@@ -1,20 +1,21 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useRef, useState } from "react";
-import { db, effectiveRestrictions, getSettings, type AppSettings, type StoredPlan } from "./db";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { db, effectiveRestrictions, getSettings, planToday, type AppSettings, type SetEntry, type StoredPlan } from "./db";
+import { doneSets } from "./sessions";
 import { isoDay } from "./lib/calendar";
 import { strengthSets } from "./lib/analytics";
+import { trainedMs } from "./lib/metrics";
 import type { Restriction } from "./lib/plan";
+import { queueInput, type QueueInput } from "./lib/queue";
 
 export function useSettings(): AppSettings | undefined {
   return useLiveQuery(getSettings, []);
 }
 
+/** O plano que vale hoje (`currentPlan`: o próximo bloco, importado antes da hora, espera o dia dele). */
 export function useActivePlan(): StoredPlan | null | undefined {
-  return useLiveQuery(async () => {
-    const s = await getSettings();
-    const plan = s.activePlanId ? await db.plans.get(s.activePlanId) : undefined;
-    return plan ?? (await db.plans.orderBy("importedAt").last()) ?? null;
-  }, []);
+  const today = useToday();
+  return useLiveQuery(() => planToday(today), [today]);
 }
 
 export function useRestrictions(stored: StoredPlan | null | undefined): Restriction[] {
@@ -100,13 +101,24 @@ export function usePlans(): StoredPlan[] | undefined {
 export function useTrainingData() {
   return useLiveQuery(async () => {
     const sessions = (await db.sessions.where("status").equals("done").toArray()).sort((a, b) => a.startedAt - b.startedAt);
-    const done = await db.sets.filter((s) => s.done && s.kind === "work").toArray();
+    const all = await doneSets();
+    const done = all.filter((s) => s.kind === "work");
+    const bySession = new Map<string, SetEntry[]>();
+    for (const s of all) bySession.set(s.sessionId, [...(bySession.get(s.sessionId) ?? []), s]);
     // mobilidade, aquecimento e cardio ficam fora de volume, recordes e contagem de séries (cardio tem análise própria)
     const sets = strengthSets(done, sessions);
     const cardio = done.filter((s) => s.mode === "cardio");
     const skips = await db.skips.toArray();
-    return { sessions, sets, skips, cardio };
+    return { sessions: sessions.map((s) => ({ ...s, trainedMs: trainedMs(s, bySession.get(s.id) ?? []) })), sets, skips, cardio };
   }, []);
+}
+
+/** O que a fila de treinos (`lib/queue.ts`) precisa; indefinido enquanto carrega. */
+export function useQueue(data: ReturnType<typeof useTrainingData>): QueueInput | undefined {
+  const s = useSettings();
+  const [short, light] = [s?.shortWeeks, s?.lightUntil];
+  const library = useLibrary();
+  return useMemo(() => (data && short && library ? queueInput(data, short, light, library) : undefined), [data, short, light, library]);
 }
 
 export function useMeasures(type?: string) {

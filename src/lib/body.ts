@@ -22,13 +22,16 @@ export function valueAt(points: Point[], iso: string): Point | null {
   return best;
 }
 
-/** Variação entre o último registro e o registro mais próximo de `days` dias antes dele. */
+/** Variação entre o último registro e o registro mais próximo de `days` dias antes dele (null se não há um por perto). */
 export function change(points: Point[], days: number): number | null {
   if (points.length < 2) return null;
   const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
   const last = sorted.at(-1)!;
-  const ref = valueAt(sorted.slice(0, -1), addDays(last.date, -days)) ?? sorted[0];
-  if (ref === last) return null;
+  const off = (p: Point) => Math.abs(daysBetween(p.date, last.date) - days);
+  const ref = sorted.slice(0, -1).reduce((a, b) => (off(b) < off(a) ? b : a));
+  // sem medida perto da data pedida, melhor não dizer nada: "em 7 dias" não pode comparar com meses atrás
+  const gap = daysBetween(ref.date, last.date);
+  if (gap < days / 2 || gap > days * 2) return null;
   return Math.round((last.value - ref.value) * 10) / 10;
 }
 

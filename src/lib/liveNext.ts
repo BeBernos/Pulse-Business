@@ -23,34 +23,37 @@ export function nextSetOf(sets: readonly LSet[], exOrder: number): { set: LSet; 
 
 /**
  * Carga, reps e RIR de uma série ainda não feita (o que a tela mostra e o "Concluir" grava): o digitado; senão
- * kg = meta do plano, a série anterior ou `carryKg` (treino anterior); reps e RIR = os da série anterior deste treino
- * (pedido do Rafael, 03/12), senão a meta de reps, senão `carryReps` (a mesma série no treino anterior).
+ * kg = meta do plano, a série anterior ou `carryKg` (treino anterior); reps = a meta desta série (`carryReps`: a do
+ * treinador, senão a mesma série no treino anterior), nunca acima da série que acabou de ser feita: copiar a anterior
+ * gravava reps que não foram feitas e subia a carga por isso (v1.38.0). RIR = o da série anterior (pedido de 03/12), menos o 0: falha copiada
+ * virava falha em todas as séries e enganava o treinador; aí o app pergunta de novo (25/12).
  */
 export function fillSet(sets: readonly LSet[], s: LSet, carryKg?: number | null, carryReps?: number | null): { kg: number | null; reps: number | null; rir: number | null } {
   const before = sets.filter((x) => x.exOrder === s.exOrder && x.kind === s.kind && x.done && x.setIndex < s.setIndex).sort((a, b) => b.setIndex - a.setIndex)[0];
   const kg = s.kg ?? s.targetKg ?? before?.kg ?? carryKg ?? null;
   // meta em faixa ("8–10") não vira número: aí valem as reps da mesma série no treino anterior (`carryReps`)
-  const reps = s.reps ?? before?.reps ?? (typeof s.targetReps === "number" ? s.targetReps : timedSeconds(s.targetReps ?? "") ?? carryReps ?? null);
-  const rir = s.rir ?? (s.kind === "work" && !s.mode ? before?.rir ?? null : null);
+  const aim = typeof s.targetReps === "number" ? s.targetReps : timedSeconds(s.targetReps ?? "") ?? carryReps ?? null;
+  const reps = s.reps ?? (aim != null && before?.reps != null ? Math.min(aim, before.reps) : aim ?? before?.reps ?? null);
+  const rir = s.rir ?? (s.kind === "work" && !s.mode ? before?.rir || null : null);
   return { kg, reps, rir };
 }
 
 /**
  * `fillSet` com o último treino deste exercício (`prev`, séries de trabalho em ordem): a série N de hoje herda a série N
  * de lá (passou do número de lá, a última). Acha a série pelo id: a cópia lida de novo do banco não é o mesmo objeto
- * (era o bug de 18/12: 40, 40, 30 da última vez mostrava 40 e gravava 30).
+ * (era o bug de 18/12: 40, 40, 30 da última vez mostrava 40 e gravava 30). `goals` = meta de reps por série (treinador).
  */
-export function fillWithLast(sets: readonly LSet[], s: LSet, prev: readonly { kg: number | null; reps: number | null }[]): { kg: number | null; reps: number | null; rir: number | null } {
+export function fillWithLast(sets: readonly LSet[], s: LSet, prev: readonly { kg: number | null; reps: number | null }[], goals?: readonly number[]): { kg: number | null; reps: number | null; rir: number | null } {
   const mine = sets.filter((x) => x.exOrder === s.exOrder).sort((a, b) => a.setIndex - b.setIndex);
   const idx = s.kind === "work" ? mine.filter((x) => x.kind === "work").findIndex((x) => x.id === s.id) : -1;
   const last = idx >= 0 ? prev[idx] ?? prev.at(-1) : undefined;
   const typed = mine.filter((x) => x.kind === s.kind && x.setIndex < s.setIndex && x.kg != null).at(-1);
-  return fillSet(mine, s, typed ? typed.kg : last?.kg ?? null, last?.reps);
+  return fillSet(mine, s, typed ? typed.kg : last?.kg ?? null, (idx >= 0 ? goals?.[idx] : undefined) ?? last?.reps);
 }
 
 /** O que gravar ao concluir uma série. `auto` = nada foi digitado nem tocado nela (tocar grava `auto: false`): os números vieram prontos. */
-export const doneSet = (sets: readonly LSet[], s: LSet, prev: Parameters<typeof fillWithLast>[2]) =>
-  ({ done: true, completedAt: Date.now(), ...fillWithLast(sets, s, prev), auto: (!s.mode && s.kind === "work" && s.auto !== false) || undefined });
+export const doneSet = (sets: readonly LSet[], s: LSet, prev: Parameters<typeof fillWithLast>[2], goals?: readonly number[]) =>
+  ({ done: true, completedAt: Date.now(), ...fillWithLast(sets, s, prev, goals), auto: (!s.mode && s.kind === "work" && s.auto !== false) || undefined });
 
 /** Próximo exercício com série por fazer depois de `from` (dá a volta); -1 = acabou. `except` = a série que está sendo concluída. */
 export function pendingAfter(exercises: readonly LEx[], sets: readonly LSet[], from: number, except?: string): number {
@@ -73,25 +76,6 @@ export function nextAfter(exercises: readonly LEx[], sets: readonly LSet[], exOr
   }
   const remaining = sets.filter((x) => x.exOrder === exOrder && !x.done && x.id !== setId && (x.kind === "work" || s?.kind !== "work"));
   if (remaining.length) return { next: exOrder, rest: s?.kind === "warmup" ? 60 : ex.restSec };
-  return { next: pendingAfter(exercises, sets, exOrder, setId), rest: ex.restSec };
-}
-
-/**
- * As próximas séries em sequência, como se cada "Série feita" fosse tocada (app Android: a notificação avança sozinha
- * com a tela apagada). Cada passo traz o descanso, o exercício seguinte e as séries depois do toque.
- */
-export function liveSteps<S extends LSet>(exercises: readonly LEx[], sets: readonly S[], preferred?: number | null, max = 40): { exOrder: number; setId: string; rest: number; next: number; sets: S[] }[] {
-  const out: { exOrder: number; setId: string; rest: number; next: number; sets: S[] }[] = [];
-  let cur = [...sets];
-  let p = preferred ?? null;
-  while (out.length < max) {
-    const i = focusOf(exercises, cur, p);
-    const ns = i >= 0 ? nextSetOf(cur, i) : null;
-    if (!ns) break;
-    const r = nextAfter(exercises, cur, i, ns.set.id);
-    cur = cur.map((x) => (x.id === ns.set.id ? { ...x, done: true } : x));
-    p = r.next >= 0 ? r.next : null;
-    out.push({ exOrder: i, setId: ns.set.id, rest: r.rest, next: r.next, sets: cur });
-  }
-  return out;
+  const next = pendingAfter(exercises, sets, exOrder, setId);
+  return { next, rest: next >= 0 ? ex.restSec : 0 };
 }

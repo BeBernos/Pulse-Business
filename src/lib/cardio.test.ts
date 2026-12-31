@@ -1,7 +1,9 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import seed from "../data/seed-plan.json";
-import { db, ensureSeeded, exportLog, finishSession, openDb, startSession } from "../db";
+import { db, ensureSeeded, openDb } from "../db";
+import { finishSession, startSession } from "../sessions";
+import { exportLog } from "../report";
 import { avgSpeed, cleanCardio, fmtCardio, guessMachine } from "./cardio";
 import { LIBRARY } from "./library";
 import { parsePlan, planSchema, type Plan } from "./plan";

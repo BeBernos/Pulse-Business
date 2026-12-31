@@ -54,8 +54,24 @@ export function blockStatus(plan: Plan, iso: string): BlockStatus {
   return "live";
 }
 
+/** Depois da última semana o bloco não repete o pico: vale como deload até o próximo bloco começar. */
 export function isDeload(plan: Plan, week: number): boolean {
-  return plan.block.deloadWeeks.includes(week);
+  return week > plan.block.weeks || plan.block.deloadWeeks.includes(week);
+}
+
+/** Semana de onde saem as cargas de `byWeek`: antes do bloco, a 1ª; depois do bloco, a última leve (ou a 1ª, se não há). */
+export function loadWeek(plan: Plan, week: number): number {
+  return week > plan.block.weeks ? (plan.block.deloadWeeks.at(-1) ?? 1) : Math.max(1, week);
+}
+
+/**
+ * Plano que vale em `iso`: o escolhido (`activeId`). Se ele ainda não começou e outro bloco está em andamento, esse
+ * continua até a véspera: importar o próximo bloco antes da hora não engole os últimos treinos do atual.
+ */
+export function currentPlan<T extends { id: string; plan: Plan }>(plans: readonly T[], activeId: string | null | undefined, iso: string): T | undefined {
+  const chosen = plans.find((p) => p.id === activeId);
+  if (!chosen || blockStatus(chosen.plan, iso) !== "before") return chosen;
+  return plans.filter((p) => blockStatus(p.plan, iso) === "live").sort((a, b) => b.plan.block.startDate.localeCompare(a.plan.block.startDate))[0] ?? chosen;
 }
 
 export function weekRange(plan: Plan, week: number): { start: string; end: string } {
@@ -119,16 +135,6 @@ export function plannedPerWeek(plan: Plan): number {
   return WEEKDAYS.filter((d) => plan.schedule[d]).length;
 }
 
-/** Próximo treino a partir da data (inclusive). Em dia de descanso devolve o próximo dia de treino. */
-export function nextTrainingDay(plan: Plan, iso: string): { day: PlanDay; date: string } | null {
-  for (let i = 0; i < 29; i++) {
-    const date = addDays(iso, i);
-    const day = scheduledDay(plan, date);
-    if (day) return { day, date };
-  }
-  return null;
-}
-
 const WD_PT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const MONTH_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 // inglês: só os nomes mudam; a ordem continua dia/mês (pedido do Rafael)
@@ -179,14 +185,15 @@ export type DayStatus =
 
 /**
  * Status de um dia para o calendário. `trained` = datas com sessão finalizada;
- * `skipped` = datas marcadas como "não treinei". Fora do bloco só conta se treinou.
+ * `skipped` = datas marcadas como "não treinei". Fora do bloco só conta se treinou. `short` = semanas curtas aprovadas:
+ * nelas, dia de treino que passou em branco é descanso, não falta.
  */
-export function dayStatus(plan: Plan | undefined, iso: string, today: string, trained: ReadonlySet<string>, skipped: ReadonlySet<string>): DayStatus {
+export function dayStatus(plan: Plan | undefined, iso: string, today: string, trained: ReadonlySet<string>, skipped: ReadonlySet<string>, short?: readonly { from: string; until: string }[]): DayStatus {
   const key = plan && blockStatus(plan, iso) === "live" ? scheduledKey(plan, iso) : null;
   if (trained.has(iso)) return key ? "done" : "extra";
   if (skipped.has(iso)) return "skipped";
   if (!plan || blockStatus(plan, iso) !== "live") return "none";
   if (!key) return "rest";
-  if (iso < today) return "missed";
+  if (iso < today) return short?.some((s) => iso >= s.from && iso <= s.until) ? "rest" : "missed";
   return iso === today ? "today" : "planned";
 }

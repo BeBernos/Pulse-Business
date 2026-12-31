@@ -15,7 +15,7 @@ export default defineConfig({
       strategies: "injectManifest",
       srcDir: "src",
       filename: "sw.ts",
-      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2}"] },
       includeAssets: ["icon.svg", "apple-touch-icon.png", "badge-96.png"],
       manifest: {
         name: "Pulse",

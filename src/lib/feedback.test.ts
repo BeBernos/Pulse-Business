@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addNote, clearFeedback, feedbackNotes, feedbackReport, recentErrors, recordError, removeNote } from "./feedback";
+import { addNote, clearFeedback, feedbackNotes, feedbackReport, isDbHiccup, recentErrors, recordError, removeNote } from "./feedback";
 
 // localStorage e eventos mínimos para o teste (Vitest roda em Node)
 const mem = new Map<string, string>();
@@ -39,5 +39,10 @@ describe("anotações resolvidas", () => {
     const done = [{ inicio: "Nas séries de superset", versao: "1.4.0", o_que: "Superset numa tela só" }];
     expect(resolvedNote({ text: "nas SERIES de superset, os exercícios ficam em telas separadas" }, done)?.versao).toBe("1.4.0");
     expect(resolvedNote({ text: "Outra coisa" }, done)).toBeNull();
+  });
+
+  it("tropeço do banco do iPhone recarrega; erro de tela não", () => {
+    expect(isDbHiccup(Object.assign(new Error("Attempt to iterate a cursor that doesn't exist"), { name: "UnknownError" }))).toBe(true);
+    expect(isDbHiccup(new TypeError("x is undefined"))).toBe(false);
   });
 });

@@ -1,29 +1,10 @@
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  addMeasure,
-  db,
-  deleteSession,
-  differsFromLibrary,
-  ensureSeeded,
-  exportBackup,
-  exportLog,
-  fromLegacy,
-  importBackup,
-  newId,
-  openDb,
-  remoteWrite,
-  removeSet,
-  setSetting,
-  stamp,
-  startFreestyle,
-  addExerciseToSession,
-  removeExerciseFromSession,
-  reorderSessionExercises,
-  restoreSessionExercise,
-  type Exercise,
-} from "./db";
+import { addMeasure, db, differsFromLibrary, ensureSeeded, newId, openDb, remoteWrite, setSetting, stamp, type Exercise } from "./db";
+import { deleteSession, removeSet, startFreestyle, addExerciseToSession, removeExerciseFromSession, setSkipped, reorderSessionExercises, restoreSessionExercise } from "./sessions";
+import { exportLog } from "./report";
+import { backupFrom, exportBackup, fromLegacy, importBackup } from "./backup";
 import { LIBRARY as libraryJson } from "./lib/library";
 
 let n = 0;
@@ -60,6 +41,21 @@ describe("treino ativo: mudar a ordem e desfazer remoção", () => {
     expect(await byName()).toEqual([["Dumbbell Fly", 2], ["Barbell Curl", 2], ["Barbell Squat", 2]]);
     expect((await db.sets.get(removed[0].id))).toMatchObject({ done: true, kg: 30 });
     await expect(reorderSessionExercises((await db.sessions.get(id))!, [0, 0, 1])).rejects.toThrow();
+  });
+});
+
+describe("tirar exercício do treino", () => {
+  it("o do plano fica fora de hoje com as séries guardadas e volta; o acrescentado na hora é marcado como tal", async () => {
+    const id = await startFreestyle("2026-12-25");
+    for (const n of ["Barbell Curl", "Barbell Squat"]) await addExerciseToSession((await db.sessions.get(id))!, n, { sets: 2, reps: 10, restSec: 60 });
+    const old = (await db.sessions.get(id))!;
+    expect(old.exercises.every((e) => e.added)).toBe(true);
+    await setSkipped(old, 0, true);
+    await setSkipped(old, 1, true); // com a sessão antiga na mão: não pode desfazer a mudança de antes
+    expect((await db.sessions.get(id))!.exercises.map((e) => e.skipped)).toEqual([true, true]);
+    await setSkipped(old, 0, false);
+    expect((await db.sessions.get(id))!.exercises.map((e) => !!e.skipped)).toEqual([false, true]);
+    expect(await db.sets.where({ sessionId: id }).count()).toBe(4);
   });
 });
 
@@ -147,6 +143,15 @@ describe("banco local com sincronização", () => {
     expect((await db.measures.toArray()).map((m) => m.value)).toEqual([80]);
     expect(await db.tombs.get(`measures|${extra.id}`)).toBeTruthy(); // apagado também nos outros aparelhos
     expect((await db.settings.get("deviceId"))?.value).toBe("dev-outro"); // ajuste do aparelho não volta
+    expect((await db.settings.get("heightCm"))?.value).toBe(180);
+    expect(await db.exercises.count()).toBe(libraryJson.length);
+  });
+
+  it("cópia semanal do servidor restaura pelo mesmo caminho, sem mexer na biblioteca", async () => {
+    await addMeasure({ date: "2026-10-02", type: "peso", value: 79 });
+    const text = backupFrom([{ t: "measures", v: { id: "a", date: "2026-10-01", type: "peso", value: 80 } }, { t: "settings", v: { key: "heightCm", value: 180 } }], Date.UTC(2026, 9, 1));
+    await importBackup(text);
+    expect((await db.measures.toArray()).map((m) => m.value)).toEqual([80]);
     expect((await db.settings.get("heightCm"))?.value).toBe(180);
     expect(await db.exercises.count()).toBe(libraryJson.length);
   });

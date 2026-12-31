@@ -1010,12 +1010,6 @@ export function catCow(): Motion {
   return { view: "side", tempo: 1.6, poses: [quad({ torso: 12, arch: 84, head: -44 }), quad({ torso: 12, arch: -62, head: 36 })] };
 }
 
-export function threadNeedle(): Motion {
-  const base = quad({ torso: 4 });
-  // braço passa por baixo do corpo (aponta para trás, baixo) e abre para cima
-  return { view: "side", tempo: 1.5, poses: [{ ...base, armN: A(190, 192), head: -20 }, { ...base, armN: A(100, 96), head: 30 }] };
-}
-
 export function childPose(): Motion {
   const hip: V = [0, 24];
   const S = add(hip, mul(dir(12), 46));
@@ -1195,11 +1189,6 @@ export function jumpingJacks(): Motion {
   const closed = fstand();
   const open: Pose = { ...fstand({ hip: [0, 96], legN: T([-30, ANK]) }), armN: A(124, 112) };
   return { view: "front", sym: true, tempo: 0.45, poses: [closed, open] };
-}
-
-export function deadHang(): Motion {
-  const pose: Pose = { hip: [0, 118], torso: 90, armN: T([2, 211]), armF: T([2, 211]), legN: A(-92, -92), legF: A(-90, -90) };
-  return { view: "side", noFloor: true, hold: true, poses: [pose], scene: [post([-30, 217], [40, 217], 5)] };
 }
 
 /** Sentado no chão, de frente: borboleta (solas juntas) ou 90/90 (joelhos tombando de um lado para o outro). */
@@ -1724,7 +1713,7 @@ export function bicycle(): Motion {
   return { view: "side", loop: 1.6, scene: MAT, poses: [a, { ...p, legN: A(110, 110), legF: A(70, 0) }, b, { ...p, legN: A(70, 0), legF: A(110, 110) }] };
 }
 
-/** Sentado de frente, pernas esticadas para a câmera, braços abertos: o giro aparece no escorço dos braços (3D feito à mão). */
+/** Sentado de frente, pernas esticadas para a câmera, braços abertos: o giro aparece no escorço dos braços. */
 export function spineTwist(): Motion {
   const sit = fseat({ hip: [0, 16], legN: A(-96, -96, [0.12, 0.12]), legF: A(-84, -84, [0.12, 0.12]), armN: A(180, 180), armF: A(0, 0) });
   const turn: Pose = { ...sit, tfs: 1, armN: A(176, 176, [0.45, 0.45]), armF: A(4, 4, [0.45, 0.45]), head: 10 };

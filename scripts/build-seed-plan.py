@@ -213,9 +213,9 @@ plan = {
     ],
     "restrictions": [
         {"exercise": "Wide Stance Barbell Squats", "type": "suspended", "until": "2026-10-31",
-         "reason": "Dor no joelho esquerdo (parte central). Avaliação com ortopedista/fisio recomendada."},
+         "reason": "Fora do bloco até a técnica do agachamento ser revista."},
         {"exercise": "Lying Triceps Extension with a Barbell", "type": "vetoed",
-         "reason": "Machuca o cotovelo direito. Nunca programar."},
+         "reason": "Fora do programa: o cabo faz o mesmo trabalho."},
     ],
     "notes": [
         "Descanso: compostos 2–3 min (grandes lifts 3 min). Isoladores: 60–90 s [assumido].",

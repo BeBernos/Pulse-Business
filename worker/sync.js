@@ -3,6 +3,7 @@
 // `seq` cresce a cada gravação aceita: o aparelho pede "o que mudou desde o seq X".
 import { HttpError, json, requireUser } from "./auth.js";
 import { agendaOps, burnOps, forward, importWeights, opsFor, personFor, settleWeights, snapshot } from "./ponte.js";
+import { copies } from "./copy.js";
 import { database } from "./schema.js";
 
 export const TABLES = ["sessions", "sets", "plans", "measures", "skips", "flags", "settings", "exercises", "analyses"];
@@ -12,27 +13,42 @@ export const PULL_LIMIT = 1000;
 /** Relógio do aparelho adiantado: `u` no futuro é limitado a agora + 1 min. */
 export const FUTURE_MS = 60_000;
 
-/** Valida e normaliza o que o aparelho mandou. Erro → 400 (nada é gravado). */
-export function cleanChanges(list, now) {
+/**
+ * Valida e normaliza o que o aparelho mandou. Erro → 400 (nada é gravado). Com `refused` (aparelho que manda
+ * `partial`, v1.49.0+), o registro ruim vai para essa lista e o resto entra: um só não trava a sincronização.
+ * Sem `partial` continua o 400: o app antigo marcaria como enviado o que não foi gravado.
+ */
+export function cleanChanges(list, now, refused) {
   if (!Array.isArray(list)) throw new HttpError(400, "changes deve ser uma lista.");
   if (list.length > MAX_CHANGES) throw new HttpError(400, `No máximo ${MAX_CHANGES} mudanças por envio.`);
   const out = new Map(); // mesma chave repetida no envio: fica a mais nova
   for (const c of list) {
-    if (!c || !TABLES.includes(c.t)) throw new HttpError(400, `Tabela inválida: ${c?.t}`);
-    if (typeof c.k !== "string" || !c.k || c.k.length > 200) throw new HttpError(400, "Chave inválida.");
-    if (!Number.isSafeInteger(c.u) || c.u <= 0) throw new HttpError(400, "Carimbo de tempo inválido.");
-    let v = null;
-    if (c.v !== null && c.v !== undefined) {
-      if (typeof c.v !== "object") throw new HttpError(400, "Valor inválido.");
-      v = JSON.stringify(c.v);
-      if (v.length > MAX_VALUE) throw new HttpError(400, `Registro grande demais (${c.t}/${c.k}).`);
+    let rec;
+    try {
+      rec = cleanChange(c, now);
+    } catch (e) {
+      if (!refused) throw e;
+      refused.push({ t: c?.t, k: c?.k, error: e.message });
+      continue;
     }
-    const rec = { t: c.t, k: c.k, u: Math.min(c.u, now + FUTURE_MS), v };
     const id = `${rec.t}\u0000${rec.k}`;
     const prev = out.get(id);
     if (!prev || wins(rec, prev)) out.set(id, rec);
   }
   return [...out.values()];
+}
+
+function cleanChange(c, now) {
+  if (!c || !TABLES.includes(c.t)) throw new HttpError(400, `Tabela inválida: ${c?.t}`);
+  if (typeof c.k !== "string" || !c.k || c.k.length > 200) throw new HttpError(400, "Chave inválida.");
+  if (!Number.isSafeInteger(c.u) || c.u <= 0) throw new HttpError(400, "Carimbo de tempo inválido.");
+  let v = null;
+  if (c.v !== null && c.v !== undefined) {
+    if (typeof c.v !== "object") throw new HttpError(400, "Valor inválido.");
+    v = JSON.stringify(c.v);
+    if (v.length > MAX_VALUE) throw new HttpError(400, `Registro grande demais (${c.t}/${c.k}).`);
+  }
+  return { t: c.t, k: c.k, u: Math.min(c.u, now + FUTURE_MS), v };
 }
 
 /** a vence b? Mesma regra do aparelho e do SQL abaixo. */
@@ -80,6 +96,7 @@ export async function handleSync(req, env, url, ctx) {
     return json({ counts: Object.fromEntries(rows.map((r) => [r.t, r.n])) }, 200, headers);
   }
 
+  if (req.method === "GET" && url.pathname === "/api/sync/copies") return json(await copies(DB, user.id, url), 200, headers);
   if (url.pathname === "/api/sync/trash" || url.pathname === "/api/sync/restore") return json(await trash(req, DB, user, url), 200, headers);
   if (req.method === "POST" && url.pathname === "/api/sync/feedback") {
     const b = await req.json().catch(() => null);
@@ -108,7 +125,8 @@ export async function handleSync(req, env, url, ctx) {
   if (b.owner && b.owner !== user.id) throw new HttpError(409, "Este aparelho está com os dados de outra pessoa. Entre com a conta dona destes dados.");
   const now = Date.now();
   const since = Number.isSafeInteger(b.since) && b.since > 0 ? b.since : 0;
-  const changes = cleanChanges(b.changes ?? [], now);
+  const refused = b.partial === true ? [] : undefined;
+  const changes = cleanChanges(b.changes ?? [], now, refused);
   const device = String(b.device ?? "").slice(0, 60) || null;
 
   // ponte: pesos novos do Plano da Família entram antes do "puxar" (chegam nesta mesma resposta)
@@ -154,7 +172,7 @@ export async function handleSync(req, env, url, ctx) {
     if (ctx?.waitUntil) ctx.waitUntil(job);
     else await job;
   }
-  return json({ seq, now, more: pulled.length === PULL_LIMIT, changes: out, accepted: changes.length - lost.length }, 200, headers);
+  return json({ seq, now, more: pulled.length === PULL_LIMIT, changes: out, accepted: changes.length - lost.length, refused }, 200, headers);
 }
 
 /* ---------------- lixeira ---------------- */

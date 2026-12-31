@@ -122,17 +122,18 @@ export interface PlanContext {
 }
 
 /** Mensagem completa a compartilhar com o Claude. */
-export function shareMessage(report: string, ctx: PlanContext, person?: string, review = false): string {
+export function shareMessage(report: string, ctx: PlanContext, person?: string, review = false, blocks?: unknown[]): string {
   const head = [ANALYSIS_REQUEST, review ? cycleReview(ctx) : null, "", person ? `Pessoa: ${person}` : null, ctx.name ? `Plano: ${ctx.name}${ctx.week ? ` · semana ${ctx.week}${ctx.weeks ? ` de ${ctx.weeks}` : ""}` : ""}` : null, ctx.goal ? `Objetivo do ciclo: ${ctx.goal}` : null]
     .filter((x) => x !== null)
     .join("\n");
   const days = ctx.days?.length ? `\nDias do plano:\n${ctx.days.map((d) => `- ${d.key} ${d.name}: ${d.exercises.join(", ")}`).join("\n")}` : "";
-  return `${head}${days}\n\nRelatório:\n\`\`\`json\n${report}\n\`\`\``;
+  const facts = blocks?.length ? `\n\nNúmeros dos blocos, já somados pelo app (o mais novo primeiro):\n\`\`\`json\n${JSON.stringify(blocks)}\n\`\`\`` : "";
+  return `${head}${days}${facts}\n\nRelatório:\n\`\`\`json\n${report}\n\`\`\``;
 }
 
 /** Pedido extra da revisão do fim do ciclo (Pulse 2, item 4): comparar com o objetivo e gravar ligada ao bloco. */
 export function cycleReview(ctx: PlanContext): string {
-  return `Esta é a REVISÃO DO FIM DO CICLO "${ctx.name ?? ""}" (relatório do ciclo inteiro). Diga se o objetivo${ctx.goal ? ` ("${ctx.goal}")` : ""} foi atingido, com números (cargas, 1RM estimado, volume por músculo, adesão, dores), o que funcionou, o que não funcionou e o que levar para o próximo ciclo (em nextSteps). Ao gravar com gravar_analise, inclua "block": "${ctx.id ?? ""}".`;
+  return `Esta é a REVISÃO DO FIM DO CICLO "${ctx.name ?? ""}" (relatório do ciclo inteiro). Diga se o objetivo${ctx.goal ? ` ("${ctx.goal}")` : ""} foi atingido, com números (cargas, 1RM estimado, volume por músculo, adesão, dores), compare com o bloco anterior quando houver números dele, diga o que funcionou, o que não funcionou e o que levar para o próximo ciclo (em nextSteps). Ao gravar com gravar_analise, inclua "block": "${ctx.id ?? ""}".`;
 }
 
 export const TREND_LABEL: Record<"up" | "flat" | "down", string> = { up: "subindo", flat: "estável", down: "caindo" };

@@ -3,6 +3,7 @@ import { addDays, dayStatus, weekRange } from "./calendar";
 import { e1rm } from "./metrics";
 import type { MuscleId, MuscleMap } from "./muscles";
 import type { Plan } from "./plan";
+import type { ShortWeek } from "./queue";
 import type { CoachChange, SetGoal } from "./coach";
 import { prescribe, summarize } from "./prescription";
 
@@ -29,7 +30,7 @@ export interface WeekReview {
 }
 
 /** A semana (seg–dom) que começa em `from`: treinos feitos × planejados, séries, recordes, peso médio e metas de volume. */
-export function weekReview(p: { from: string; today: string; plan?: Plan; sessions: S[]; sets: X[]; skipped: ReadonlySet<string>; weights: W[]; musclesOf: (n: string) => MuscleMap | undefined }): WeekReview {
+export function weekReview(p: { from: string; today: string; plan?: Plan; sessions: S[]; sets: X[]; skipped: ReadonlySet<string>; weights: W[]; musclesOf: (n: string) => MuscleMap | undefined; short?: readonly ShortWeek[] }): WeekReview {
   const to = addDays(p.from, 6);
   const inWeek = (d: string) => d >= p.from && d <= to;
   const ss = p.sessions.filter((s) => inWeek(s.date));
@@ -37,7 +38,7 @@ export function weekReview(p: { from: string; today: string; plan?: Plan; sessio
   const sets = p.sets.filter((x) => ids.has(x.sessionId) && work(x));
   const trained = new Set(p.sessions.map((s) => s.date));
   const days = Array.from({ length: 7 }, (_, i) => addDays(p.from, i));
-  const adh = adherence(days.map((d) => ({ status: dayStatus(p.plan, d, p.today, trained, p.skipped) })));
+  const adh = adherence(days.map((d) => ({ status: dayStatus(p.plan, d, p.today, trained, p.skipped, p.short) })));
   const vol = doneMuscleVolume(sets as never, p.musclesOf);
   const targets = Object.entries(p.plan?.volumeTargets ?? {}) as [MuscleId, number][];
   const prevFrom = addDays(p.from, -7);
@@ -106,12 +107,46 @@ export interface BlockSummary {
   tonnagePerWeek: number;
   weightStart: number | null;
   weightEnd: number | null;
+  waistStart: number | null;
+  waistEnd: number | null;
+  /** Séries por semana de cada músculo (principal 1, secundário ½). */
+  muscles: Map<MuscleId, number>;
   /** Melhor 1RM estimado de cada exercício no bloco. */
   best: Map<string, number>;
+  /** Maior carga de cada exercício no bloco. */
+  top: Map<string, number>;
+}
+
+export interface BlockData { today: string; sessions: S[]; sets: X[]; skipped: ReadonlySet<string>; weights: W[]; waist?: W[]; short?: readonly ShortWeek[]; musclesOf?: (n: string) => MuscleMap | undefined }
+
+/** O bloco `id` e o que veio antes dele, com pelo menos um treino cada (o mais novo primeiro). */
+export function blockPair(plans: readonly { id: string; plan: Plan }[], id: string | undefined, d: BlockData): BlockSummary[] {
+  const cur = plans.find((p) => p.id === id);
+  if (!cur) return [];
+  const before = plans.filter((p) => p.id !== id && p.plan.block.startDate < cur.plan.block.startDate).sort((a, b) => b.plan.block.startDate.localeCompare(a.plan.block.startDate));
+  return [cur, ...before.slice(0, 1)].map((p) => blockSummary({ ...d, id: p.id, plan: p.plan })).filter((s) => s.sessions > 0);
+}
+
+/** Os números dos blocos para o Claude (sempre em português): saem prontos, sem ele ter de somar série por série. */
+export function blockFacts(blocks: readonly BlockSummary[]) {
+  const r = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10);
+  return blocks.map((b) => ({
+    bloco: b.name,
+    de: b.from,
+    ate: b.to,
+    treinos: b.sessions,
+    presenca_pct: b.adherence,
+    series_por_semana: b.setsPerWeek,
+    volume_kg_por_semana: b.tonnagePerWeek,
+    peso_kg: { inicio: r(b.weightStart), fim: r(b.weightEnd) },
+    cintura_cm: { inicio: r(b.waistStart), fim: r(b.waistEnd) },
+    series_por_semana_por_musculo: Object.fromEntries([...b.muscles].sort((x, y) => y[1] - x[1])),
+    exercicios: Object.fromEntries([...b.top].filter(([, kg]) => kg > 0).map(([n, kg]) => [n, { maior_carga_kg: kg, rm1_estimado_kg: r(b.best.get(n) ?? null) }])),
+  }));
 }
 
 /** Números de um bloco (do início do bloco até o fim, ou até hoje se ainda está rolando). */
-export function blockSummary(p: { id: string; plan: Plan; today: string; sessions: S[]; sets: X[]; skipped: ReadonlySet<string>; weights: W[] }): BlockSummary {
+export function blockSummary(p: BlockData & { id: string; plan: Plan }): BlockSummary {
   const from = weekRange(p.plan, 1).start;
   const end = weekRange(p.plan, p.plan.block.weeks).end;
   const to = end < p.today ? end : p.today;
@@ -124,22 +159,34 @@ export function blockSummary(p: { id: string; plan: Plan; today: string; session
   for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
   const weeks = Math.max(1, days.length / 7);
   const best = new Map<string, number>();
-  for (const x of sets) best.set(x.exercise, Math.max(best.get(x.exercise) ?? 0, e1rm(x.kg ?? 0, x.reps ?? 0, x.rir)));
-  const ws = p.weights.filter((w) => inB(w.date)).sort((a, b) => a.date.localeCompare(b.date));
-  const firstWeek = ws.filter((w) => w.date <= addDays(ws[0]?.date ?? from, 6)).map((w) => w.value);
-  const lastWeek = ws.filter((w) => w.date >= addDays(ws.at(-1)?.date ?? to, -6)).map((w) => w.value);
+  const top = new Map<string, number>();
+  for (const x of sets) {
+    best.set(x.exercise, Math.max(best.get(x.exercise) ?? 0, e1rm(x.kg ?? 0, x.reps ?? 0, x.rir)));
+    top.set(x.exercise, Math.max(top.get(x.exercise) ?? 0, x.kg ?? 0));
+  }
+  // média da primeira e da última semana com medida (um dia só engana)
+  const ends = (list: W[]) => {
+    const ws = list.filter((w) => inB(w.date)).sort((a, b) => a.date.localeCompare(b.date));
+    return [ws.filter((w) => w.date <= addDays(ws[0].date, 6)), ws.filter((w) => w.date >= addDays(ws.at(-1)!.date, -6))].map((v) => avg(v.map((w) => w.value)));
+  };
+  const [weightStart, weightEnd] = ends(p.weights);
+  const [waistStart, waistEnd] = ends(p.waist ?? []);
   return {
     id: p.id,
     name: p.plan.block.name,
     from,
     to,
     sessions: ss.length,
-    adherence: adherence(days.map((d) => ({ status: dayStatus(p.plan, d, p.today, trained, p.skipped) }))).pct,
+    adherence: adherence(days.map((d) => ({ status: dayStatus(p.plan, d, p.today, trained, p.skipped, p.short) }))).pct,
     setsPerWeek: Math.round((sets.length / weeks) * 10) / 10,
     tonnagePerWeek: Math.round(sets.reduce((a, x) => a + (x.kg ?? 0) * (x.reps ?? 0), 0) / weeks),
-    weightStart: avg(firstWeek),
-    weightEnd: avg(lastWeek),
+    weightStart,
+    weightEnd,
+    waistStart,
+    waistEnd,
+    muscles: new Map(p.musclesOf ? [...doneMuscleVolume(sets as never, p.musclesOf)].map(([m, v]) => [m, Math.round((v / weeks) * 10) / 10]) : []),
     best,
+    top,
   };
 }
 
@@ -188,8 +235,8 @@ export function planDiff(old: Plan, next: Plan): PlanDiff {
 }
 
 /** Dias de treino dos últimos `back` dias (antes de hoje) sem treino nem motivo registrado — o Início pergunta "Treinou?". */
-export function missedDays(plan: Plan | undefined, today: string, trained: ReadonlySet<string>, skipped: ReadonlySet<string>, back = 7): string[] {
-  return Array.from({ length: back }, (_, i) => addDays(today, i - back)).filter((d) => dayStatus(plan, d, today, trained, skipped) === "missed");
+export function missedDays(plan: Plan | undefined, today: string, trained: ReadonlySet<string>, skipped: ReadonlySet<string>, short?: readonly ShortWeek[], back = 7): string[] {
+  return Array.from({ length: back }, (_, i) => addDays(today, i - back)).filter((d) => dayStatus(plan, d, today, trained, skipped, short) === "missed");
 }
 
 /** Mesmo treino do plano registrado duas vezes no mesmo dia (ex.: lançado de novo no iPhone e depois subido pelo Android). `extra` = o de menos séries. */

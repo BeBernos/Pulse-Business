@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { doneSetsByExercise, muscleHeat, topMuscles } from "./heat";
+import atlas from "../assets/body/atlas.json";
+import lines from "../assets/body/lines.json";
+import { doneSetsByExercise, muscleHeat, muscleSplit, splitHeat, topMuscles } from "./heat";
+import { MUSCLES } from "./muscles";
 import { bestGain } from "./analytics";
 import { fmtDuration } from "./metrics";
 
@@ -12,6 +15,25 @@ describe("mapa de calor dos músculos", () => {
     expect(h.get("peito")).toBe(1);
     expect(h.get("triceps")).toBe(1); // 2 + 4×½
     expect(topMuscles(h, 1)).toHaveLength(1);
+  });
+
+  it("vai ativar: principal em algum exercício vence apoio, do mais ao menos trabalhado", () => {
+    const s = muscleSplit([
+      { muscles: { primary: ["peito_sup"], secondary: ["triceps", "delt_ant"] }, sets: 3 },
+      { muscles: { primary: ["triceps"], secondary: [] }, sets: 3 },
+      { muscles: { primary: ["biceps"], secondary: [] }, sets: 0 },
+      { sets: 3 },
+    ]);
+    expect(s).toEqual({ primary: ["triceps", "peito_sup"], support: ["delt_ant"] });
+    expect(splitHeat(s).get("triceps")).toBe(1);
+    expect(splitHeat(s).get("delt_ant")).toBeLessThan(0.5);
+  });
+
+  it("todo músculo do app aparece no boneco e na miniatura", () => {
+    for (const m of Object.keys(MUSCLES)) {
+      expect(m in atlas.front || m in atlas.back, m).toBe(true);
+      expect(m in lines.front.m || m in lines.back.m, m).toBe(true);
+    }
   });
 
   it("sem mapa ou sem séries não acende nada", () => {

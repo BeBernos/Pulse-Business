@@ -1,25 +1,26 @@
 import { Term } from "../components/Term";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
-import { BodyFigure } from "../components/BodyFigure";
 import { Icon } from "../components/Icon";
 import { AsyncButton, BackHeader, BarChart, PageHead, Section, Segmented, Sheet, Stat, toast, toastError, toastUndo } from "../components/ui";
 import { GestureList } from "../components/GestureList";
 import { SkipPicker } from "../components/SkipPicker";
-import { activeSession, addDoneSet, db, dayColor, deleteSession, startFreestyle, startSession, unskipDay, type Session } from "../db";
-import { useActivePlan, useLibrary, useMeasures, useRestrictions, useToday, useTrainingData } from "../hooks";
-import { blockSummary, compareBest, exerciseTimes } from "../lib/insights";
-import { adherence, doneMuscleVolume, fmtReps, loadHistory, personalRecords, strengthSets, weeklyStats } from "../lib/analytics";
-import { addDays, dayStatus, fmtLong, fmtShort, monthGrid, monthLabel, scheduledDay, weekOf, type DayStatus } from "../lib/calendar";
+import { db, dayColor, unskipDay, type Session } from "../db";
+import { activeSession, addDoneSet, deleteSession, startFreestyle, startSession } from "../sessions";
+import { useActivePlan, useLibrary, useMeasures, useQueue, useRestrictions, useSettings, useToday, useTrainingData } from "../hooks";
+import { blockPair, compareBest, exerciseTimes, type BlockData } from "../lib/insights";
+import { adherence, fmtReps, loadHistory, personalRecords, strengthSets, weeklyStats } from "../lib/analytics";
+import { addDays, dayStatus, fmtLong, fmtShort, monthGrid, monthLabel, weekOf, type DayStatus } from "../lib/calendar";
+import { dayOn, upcomingDays } from "../lib/queue";
 import { avgRestSec, fmtDuration, fmtVolume, volume } from "../lib/metrics";
-import { MUSCLES, VOLUME_ZONE, type MuscleId } from "../lib/muscles";
+import { MUSCLES } from "../lib/muscles";
 import { fmtCardio } from "../lib/cardio";
 import { fmtKg, fmtRest, timedSeconds } from "../lib/prescription";
 import { back, go, href } from "../router";
 import { NumInput } from "./workout/sets";
 import { TimeVsPlan } from "./workout/sheets";
 import { ExThumb } from "../components/ExThumb";
-import { Evolution } from "./Evolution";
+import { EVO_PAGES, Evolution, type EvoPage } from "./Evolution";
 
 import { lang, tr } from "../i18n";
 type Tab = "evolucao" | "calendario" | "sessoes" | "cargas";
@@ -30,6 +31,10 @@ const WD_EN = ["M", "T", "W", "T", "F", "S", "S"];
 export function Progress({ tab, param }: { tab?: string; param?: string }) {
   // Pulse 2: a Evolução abre primeiro e leva as análises do período embaixo ("analises" antigo cai nela); "dia/<data>" continua sendo o calendário
   const current: Tab = tab === "sessoes" || tab === "cargas" || tab === "calendario" ? tab : tab === "dia" ? "calendario" : "evolucao";
+  // cada lista completa da Evolução na sua página, com "voltar"
+  if (current === "evolucao" && param === "historico")
+    return <div className="screen"><BackHeader eyebrow={tr("Evolução")} title={tr("Histórico do período")} onBack={() => back("progresso")} /><Analytics /></div>;
+  if (current === "evolucao" && EVO_PAGES.includes(param as EvoPage)) return <div className="screen"><Evolution page={param as EvoPage} /></div>;
   return (
     <div className="screen">
       <PageHead title={tr("Progresso")} right={<ClaudeButton />} />
@@ -38,9 +43,9 @@ export function Progress({ tab, param }: { tab?: string; param?: string }) {
         options={[{ value: "evolucao", label: tr("Evolução") }, { value: "calendario", label: tr("Calendário") }, { value: "sessoes", label: tr("Sessões") }, { value: "cargas", label: tr("Cargas") }]}
         onChange={(v) => go("progresso", v)}
       />
-      <div style={{ marginTop: 16 }}>
-        {current === "evolucao" && <><Evolution /><h3 className="evo-h">{tr("Histórico do período")}</h3><Analytics /></>}
-        {current === "calendario" && <Calendar openDate={tab === "dia" ? param : undefined} />}
+      <div style={{ marginTop: current === "evolucao" ? 4 : 16 }}>
+        {current === "evolucao" && <Evolution />}
+        {current === "calendario" && <Calendar openDate={tab === "dia" && /^\d{4}-\d\d-\d\d$/.test(param ?? "") ? param : undefined} />}
         {current === "sessoes" && <Sessions />}
         {current === "cargas" && <Loads />}
       </div>
@@ -70,14 +75,17 @@ function Calendar({ openDate }: { openDate?: string }) {
     return { y: Number(d.slice(0, 4)), m: Number(d.slice(5, 7)) - 1 };
   });
   const [selected, setSelected] = useState<string | null>(openDate ?? null);
-  if (!data) return null;
+  const queue = useQueue(data);
+  if (!data || !queue) return null;
   const plan = stored?.plan;
+  const short = queue.short;
+  const ahead = new Map(plan ? upcomingDays(plan, today, queue, 62).map((x) => [x.date, x.day]) : []);
   const trained = new Set(data.sessions.map((s) => s.date));
   const skipped = new Set(data.skips.map((s) => s.date));
   const grid = monthGrid(ym.y, ym.m);
   const monthKey = `${ym.y}-${String(ym.m + 1).padStart(2, "0")}`;
   const inMonth = grid.filter((d) => d.startsWith(monthKey));
-  const statuses = inMonth.map((d) => ({ d, status: dayStatus(plan, d, today, trained, skipped) }));
+  const statuses = inMonth.map((d) => ({ d, status: dayStatus(plan, d, today, trained, skipped, short) }));
   const adh = adherence(statuses);
   const count = (s: DayStatus) => statuses.filter((x) => x.status === s).length;
   const shift = (n: number) => setYm(({ y, m }) => ({ y: m + n < 0 ? y - 1 : m + n > 11 ? y + 1 : y, m: (m + n + 12) % 12 }));
@@ -93,9 +101,9 @@ function Calendar({ openDate }: { openDate?: string }) {
         <div className="cal">
           {(lang() === "en" ? WD_EN : WD).map((w, i) => <div key={i} className="wd">{w}</div>)}
           {grid.map((d) => {
-            const st = dayStatus(plan, d, today, trained, skipped);
             const sess = data.sessions.find((s) => s.date === d);
-            const sched = plan ? scheduledDay(plan, d) : null;
+            const sched = plan && !sess ? (d >= today ? ahead.get(d) : dayOn(plan, d, today, queue)) : undefined;
+            const st = d >= today && !sess && !skipped.has(d) && !sched ? "rest" : dayStatus(plan, d, today, trained, skipped, short);
             const c = sess?.color ?? (plan && sched ? dayColor(plan, sched) : "var(--text-3)");
             return (
               <button key={d} className={`c ${st} ${d.startsWith(monthKey) ? "" : "out"} ${d === today ? "today" : ""}`} style={{ ["--c" as string]: c }} onClick={() => setSelected(d)}>
@@ -136,12 +144,13 @@ function DaySheet({ date, onClose }: { date: string; onClose: () => void }) {
   const restrictions = useRestrictions(stored);
   const data = useTrainingData();
   const active = useLiveQuery(activeSession, []);
-  if (!data) return null;
+  const queue = useQueue(data);
+  if (!data || !queue) return null;
   const plan = stored?.plan;
   const sessions = data.sessions.filter((s) => s.date === date);
   const skip = data.skips.find((s) => s.date === date);
-  const st = dayStatus(plan, date, today, new Set(data.sessions.map((s) => s.date)), new Set(data.skips.map((s) => s.date)));
-  const sched = plan ? scheduledDay(plan, date) : null;
+  const st = dayStatus(plan, date, today, new Set(data.sessions.map((s) => s.date)), new Set(data.skips.map((s) => s.date)), queue.short);
+  const sched = plan ? dayOn(plan, date, today, queue) : null;
   const canLog = date <= today && !active;
 
   return (
@@ -204,10 +213,11 @@ function Analytics() {
   const library = useLibrary();
   const plans = useLiveQuery(() => db.plans.toArray(), []);
   const weights = useMeasures("peso");
+  const waist = useMeasures("cintura");
   const [period, setPeriod] = useState("84");
+  const settings = useSettings();
   if (!data || !library) return null;
   const plan = stored?.plan;
-  const targets = (plan?.volumeTargets ?? {}) as Partial<Record<MuscleId, number>>;
   const first = data.sessions[0]?.date ?? today;
   const from = period === "all" ? first : addDays(today, -Number(period) + 1);
   const sessions = data.sessions.filter((s) => s.date >= from);
@@ -215,20 +225,14 @@ function Analytics() {
   const sets = data.sets.filter((s) => ids.has(s.sessionId));
   const weeks = weeklyStats(sessions as never, sets as never, from, today);
   const nWeeks = Math.max(1, weeks.length);
-  const durations = sessions.filter((s) => s.endedAt).map((s) => s.endedAt! - s.startedAt);
+  const durations = sessions.map((s) => s.trainedMs).filter((v): v is number => !!v);
   const rests = sessions.map((s) => avgRestSec(sets.filter((x) => x.sessionId === s.id))).filter((v): v is number => v != null);
   const trained = new Set(data.sessions.map((s) => s.date));
   const skipped = new Set(data.skips.map((s) => s.date));
   const days: string[] = [];
   for (let d = from; d <= today; d = addDays(d, 1)) days.push(d);
-  const adh = adherence(days.map((d) => ({ status: dayStatus(plan, d, today, trained, skipped) })));
+  const adh = adherence(days.map((d) => ({ status: dayStatus(plan, d, today, trained, skipped, settings?.shortWeeks) })));
   const lib = new Map(library.map((e) => [e.name, e.muscles]));
-  const mv = doneMuscleVolume(sets as never, (n) => lib.get(n));
-  const perWeek = new Map([...mv].map(([m, v]) => [m, v / nWeeks]));
-  // músculo com meta no plano aparece mesmo sem nenhuma série
-  for (const m of Object.keys(targets) as MuscleId[]) if (!perWeek.has(m)) perWeek.set(m, 0);
-  const maxPW = Math.max(1, ...perWeek.values(), ...Object.values(targets).map((v) => v ?? 0));
-  const heat = new Map([...perWeek].map(([m, v]) => [m, Math.min(1, v / Math.max(VOLUME_ZONE.max, maxPW))]));
 
   if (!data.sessions.length)
     return <div className="card small muted">{tr("As análises aparecem depois do primeiro treino registrado.")}</div>;
@@ -251,33 +255,9 @@ function Analytics() {
       <Section title={tr("Treinos por semana")} />
       <div className="card"><BarChart data={weeks.map((w) => ({ label: fmtShort(w.week), value: w.sessions }))} height={110} /></div>
 
-      <Section title={tr("Músculos treinados")} />
-      <div className="card">
-        <div className="row" style={{ justifyContent: "center", gap: 18 }}>
-          <BodyFigure side="front" heat={heat} width={120} />
-          <BodyFigure side="back" heat={heat} width={120} />
-        </div>
-        <div className="tiny dim center" style={{ marginTop: 8 }}>{tr("Séries efetivas por semana (média do período) · principal 1, secundário ½")}{Object.keys(targets).length > 0 && <> · {tr("traço = meta do bloco")}</>}</div>
-        <div className="stack" style={{ gap: 10, marginTop: 14 }}>
-          {[...perWeek].sort((a, b) => (targets[b[0] as MuscleId] ?? -1) - (targets[a[0] as MuscleId] ?? -1) || b[1] - a[1]).map(([m, v]) => {
-            const goal = targets[m as MuscleId];
-            const scale = Math.max(24, maxPW);
-            const color = goal != null ? (v >= goal ? "var(--blue)" : "var(--amber)") : v < VOLUME_ZONE.min ? "var(--amber)" : v > VOLUME_ZONE.max ? "var(--danger)" : "var(--blue)";
-            return (
-              <div key={m} className="mbar">
-                <div className="row between small"><span>{tr(MUSCLES[m as MuscleId].label)}</span><b className="num">{fmtKg(Math.round(v * 10) / 10)}{goal != null && <span className="muted"> / {tr("meta")} {fmtKg(goal)}</span>}</b></div>
-                <span className="track">
-                  {goal == null && <span className="zone" style={{ left: `${(VOLUME_ZONE.min / scale) * 100}%`, width: `${((VOLUME_ZONE.max - VOLUME_ZONE.min) / scale) * 100}%` }} />}
-                  <i style={{ width: `${(v / scale) * 100}%`, background: color }} />
-                  {goal != null && <span className="goal" style={{ left: `${(goal / scale) * 100}%` }} />}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <a className="btn block" style={{ marginTop: 12 }} href={href("progresso", "evolucao", "musculos")}>{tr("Séries por músculo")}</a>
 
-      <BlockCompare plans={plans ?? []} activeId={stored?.id} today={today} data={data} weights={weights ?? []} />
+      <BlockCompare plans={plans ?? []} activeId={stored?.id} today={today} sessions={data.sessions as never} sets={data.sets as never} skipped={skipped} weights={weights ?? []} waist={waist ?? []} short={settings?.shortWeeks} musclesOf={(n) => lib.get(n)} />
       <div className="tiny dim" style={{ marginTop: 10 }}>{tr("Semanas começam na segunda. Adesão = treinos feitos ÷ agendados (descansos e dias futuros não contam).")}</div>
     </div>
   );
@@ -305,20 +285,15 @@ function ExerciseTimes({ session, sets }: { session: Session; sets: import("../d
   );
 }
 
-/** Bloco atual × o anterior: adesão, séries e tonelagem por semana, peso e os maiores ganhos de força. */
-function BlockCompare({ plans, activeId, today, data, weights }: { plans: { id: string; plan: import("../lib/plan").Plan }[]; activeId?: string; today: string; data: NonNullable<ReturnType<typeof useTrainingData>>; weights: { date: string; value: number }[] }) {
-  const cur = plans.find((p) => p.id === activeId);
-  if (!cur) return null;
-  const prev = plans.filter((p) => p.id !== cur.id && p.plan.block.startDate < cur.plan.block.startDate).sort((a, b) => b.plan.block.startDate.localeCompare(a.plan.block.startDate))[0];
-  if (!prev) return null;
-  const skipped = new Set(data.skips.map((s) => s.date));
-  const sum = (p: typeof cur) => blockSummary({ id: p.id, plan: p.plan, today, sessions: data.sessions as never, sets: data.sets as never, skipped, weights });
-  const a = sum(prev);
-  const b = sum(cur);
-  if (!a.sessions || !b.sessions) return null;
+/** Bloco atual × o anterior: adesão, séries (no total e por músculo), tonelagem, peso, cintura e os maiores ganhos de força. */
+function BlockCompare({ plans, activeId, ...d }: { plans: { id: string; plan: import("../lib/plan").Plan }[]; activeId?: string } & BlockData) {
+  const [b, a] = blockPair(plans, activeId, d);
+  if (!a) return null;
   const best = compareBest(a, b);
-  const row = (label: string, x: string, y: string) => <div className="cmp-row"><span>{label}</span><b className="num">{x}</b><b className="num">{y}</b></div>;
-  const kg = (v: number | null) => (v == null ? "—" : `${fmtKg(Math.round(v * 10) / 10)} kg`);
+  const row = (label: string, x: string, y: string) => <div key={label} className="cmp-row"><span>{label}</span><b className="num">{x}</b><b className="num">{y}</b></div>;
+  const n = (v: number | null) => (v == null ? "—" : fmtKg(Math.round(v * 10) / 10));
+  const range = (x: number | null, y: number | null, unit: string) => (x == null ? "—" : `${n(x)} → ${n(y)} ${unit}`);
+  const muscles = [...new Set([...b.muscles.keys(), ...a.muscles.keys()])].sort((x, y) => (b.muscles.get(y) ?? 0) - (b.muscles.get(x) ?? 0));
   return (
     <>
       <Section title={tr("Comparar blocos")} />
@@ -328,17 +303,27 @@ function BlockCompare({ plans, activeId, today, data, weights }: { plans: { id: 
         {row(tr("Adesão"), a.adherence != null ? `${a.adherence}%` : "—", b.adherence != null ? `${b.adherence}%` : "—")}
         {row(tr("Séries/semana"), fmtKg(a.setsPerWeek), fmtKg(b.setsPerWeek))}
         {row(tr("Tonelagem/semana"), fmtVolume(a.tonnagePerWeek), fmtVolume(b.tonnagePerWeek))}
-        {row(tr("Peso (início → fim)"), `${kg(a.weightStart)} → ${kg(a.weightEnd)}`, `${kg(b.weightStart)} → ${kg(b.weightEnd)}`)}
+        {row(tr("Peso (início → fim)"), range(a.weightStart, a.weightEnd, "kg"), range(b.weightStart, b.weightEnd, "kg"))}
+        {(a.waistStart ?? b.waistStart) != null && row(tr("Cintura (início → fim)"), range(a.waistStart, a.waistEnd, "cm"), range(b.waistStart, b.waistEnd, "cm"))}
         {best.length > 0 && (
           <div className="stack" style={{ gap: 6, marginTop: 12 }}>
             <div className="tiny muted"><Term id="e1rm">{tr("1RM estimado: melhor do bloco anterior → deste")}</Term></div>
             {best.map((g) => (
-              <a key={g.exercise} className="row between small" href={href("exercicio", g.exercise)} style={{ gap: 8 }}>
-                <span className="ellipsis" style={{ minWidth: 0 }}>{g.exercise}</span>
-                <span className="num" style={{ flex: "none" }}>{fmtKg(Math.round(g.before))} → {fmtKg(Math.round(g.after))} <span className={`tag ${g.pct >= 0 ? "ok" : "danger"}`}>{g.pct >= 0 ? "+" : ""}{g.pct.toFixed(1).replace(".", ",")}%</span></span>
+              <a key={g.exercise} className="small" href={href("exercicio", g.exercise)}>
+                <span className="row between" style={{ gap: 8 }}>
+                  <span className="ellipsis" style={{ minWidth: 0 }}>{g.exercise}</span>
+                  <span className="num" style={{ flex: "none" }}>{fmtKg(Math.round(g.before))} → {fmtKg(Math.round(g.after))} <span className={`tag ${g.pct >= 0 ? "ok" : "danger"}`}>{g.pct >= 0 ? "+" : ""}{g.pct.toFixed(1).replace(".", ",")}%</span></span>
+                </span>
+                <span className="tiny muted">{tr("maior carga: {0} → {1} kg", fmtKg(a.top.get(g.exercise) ?? 0), fmtKg(b.top.get(g.exercise) ?? 0))}</span>
               </a>
             ))}
           </div>
+        )}
+        {muscles.length > 0 && (
+          <details style={{ marginTop: 12 }}>
+            <summary className="small bold">{tr("Séries por semana de cada músculo")}</summary>
+            {muscles.map((m) => row(tr(MUSCLES[m].label), fmtKg(a.muscles.get(m) ?? 0), fmtKg(b.muscles.get(m) ?? 0)))}
+          </details>
         )}
       </div>
     </>
@@ -403,7 +388,7 @@ function ClaudeButton() {
 /* =================== Detalhe da sessão =================== */
 
 export function SessionDetail({ id }: { id: string }) {
-  const session = useLiveQuery(() => db.sessions.get(id), [id]);
+  const session = useLiveQuery(async () => (await db.sessions.get(id)) ?? null, [id]);
   const sets = useLiveQuery(() => db.sets.where({ sessionId: id }).toArray(), [id]);
   const data = useTrainingData();
   const [confirm, setConfirm] = useState(false);
@@ -472,8 +457,8 @@ export function SessionDetail({ id }: { id: string }) {
                 <div className="stack" style={{ gap: 4, marginTop: 8 }}>
                   <div className="row wrap num small" style={{ gap: 6 }}>
                     {list.map((s) =>
-                      s.mode === "cardio" ? <span key={s.id} className="tag accent">{fmtCardio(s.cardio, ex.machine) || "feito"}</span>
-                      : s.mode === "mobility" ? <span key={s.id} className="tag">{s.reps ?? "?"}{timedSeconds(s.targetReps) != null ? " s" : ""}{ex.perSide ? "/lado" : ""}</span>
+                      s.mode === "cardio" ? <span key={s.id} className="tag accent">{fmtCardio(s.cardio, ex.machine) || tr("feito")}</span>
+                      : s.mode === "mobility" ? <span key={s.id} className="tag">{s.reps ?? "?"}{timedSeconds(s.targetReps) != null ? " s" : ""}{ex.perSide ? tr("/lado") : ""}</span>
                       : <span key={s.id} className="set-pill" data-w={s.kind === "warmup" || undefined}>{s.kg != null ? fmtKg(s.kg) : tr("PC")}{tr("×")}{fmtReps(s)}{s.rir != null ? <small> @{s.rir}</small> : null}</span>,
                     )}
                   </div>

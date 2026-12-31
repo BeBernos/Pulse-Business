@@ -19,12 +19,12 @@ describe("Tenho X minutos", () => {
     const some = fitTime({ plan, day, week: 1, minutes: full - 4 });
     expect(some.changes.map((c) => [c.type, c.name])).toEqual([["cut", "a"], ["cut", "b"]]);
     expect(some.minutes).toBeLessThanOrEqual(full - 4);
-    const tight = fitTime({ plan, day, week: 1, minutes: 25 });
+    const tight = fitTime({ plan, day, week: 1, minutes: 30 });
     expect(tight.changes.filter((c) => c.type === "skip").map((c) => c.name)).toEqual(["esteira", "cool"]); // sem a esteira, os acessórios voltam a caber
     expect(fitTime({ plan, day, week: 1, minutes: 5 }).changes.some((c) => c.type === "skip" && ["main", "prio", "w"].includes(c.name))).toBe(false);
   });
   it("conta o ritmo de verdade da pessoa e o que o treinador já cortou", () => {
-    const s = (real: number) => ({ startedAt: 0, endedAt: real * 60_000, estimatedMin: 60 });
+    const s = (real: number) => ({ trainedMs: real * 60_000, estimatedMin: 60 });
     expect(paceOf([s(90), s(90)])).toBe(1);
     expect(paceOf([s(72), s(72), s(300)])).toBe(1.2);
     const cut = fitTime({ plan, day, week: 1, minutes: 40, changes: [{ id: "skip:3", type: "skip", exOrder: 3, name: "a", area: "Ombro" }] });

@@ -1,3 +1,4 @@
+import { recordError } from "./lib/feedback";
 import { lang, setLang, type Lang } from "./i18n";
 import { db, differsFromLibrary, LOCAL_SETTINGS, onLocalChange, plain, remoteWrite, SYNCED_TABLES, type Exercise, type SyncedTable } from "./db";
 
@@ -22,6 +23,8 @@ export interface SyncInfo {
   error?: string;
   /** Diferença do relógio do aparelho para o do servidor (ms), quando grande. */
   skewMs?: number;
+  /** Registros que o servidor recusou (estragados ou grandes demais): ficam neste aparelho, o resto segue. */
+  refused?: number;
 }
 
 const BATCH = 500;
@@ -62,19 +65,23 @@ const keyOf = (t: SyncedTable, row: Record<string, unknown>): string => {
   return String(row[pk]);
 };
 
+/** Recusados nesta abertura do app (`tabela|chave` → `u`): só voltam a ser enviados se mudarem ou na próxima abertura. */
+const refused = new Map<string, number>();
+const isRefused = (t: string, k: string, u: unknown) => refused.has(`${t}|${k}`) && Object.is(refused.get(`${t}|${k}`), Number(u));
+
 /** Até `limit` mudanças pendentes (registros marcados + lápides). */
 export async function collect(limit = BATCH): Promise<Change[]> {
   const out: Change[] = [];
   for (const t of SYNCED_TABLES) {
     if (out.length >= limit) break;
-    const rows = (await db.table(t).where("_d").equals(1).limit(limit - out.length).toArray()) as Record<string, unknown>[];
+    const rows = (await db.table(t).where("_d").equals(1).filter((r) => !isRefused(t, keyOf(t, r), r.u)).limit(limit - out.length).toArray()) as Record<string, unknown>[];
     for (const r of rows) {
       if (t === "settings" && LOCAL_SETTINGS.has(String(r.key))) continue;
       out.push({ t, k: keyOf(t, r), u: Number(r.u), v: plain(r) });
     }
   }
   if (out.length < limit) {
-    const tombs = await db.tombs.where("_d").equals(1).limit(limit - out.length).toArray();
+    const tombs = await db.tombs.where("_d").equals(1).filter((tb) => !isRefused(tb.t, tb.k, tb.u)).limit(limit - out.length).toArray();
     for (const tb of tombs) out.push({ t: tb.t, k: tb.k, u: tb.u, v: null });
   }
   return out;
@@ -101,7 +108,9 @@ export function remoteWins(remote: { u: number; v: unknown }, local: { u: number
 
 /** Grava o que veio do servidor quando é mais novo que o que está aqui. Devolve quantos mudaram. */
 export async function applyRemote(changes: Change[]): Promise<number> {
-  const valid = changes.filter((c) => (SYNCED_TABLES as readonly string[]).includes(c.t) && !(c.t === "settings" && LOCAL_SETTINGS.has(c.k)));
+  // registro sem a própria chave não cabe no banco daqui: fica de fora em vez de derrubar o lote inteiro
+  const fits = (c: Change) => c.v === null || c.v[db.table(c.t).schema.primKey.keyPath as string] != null;
+  const valid = changes.filter((c) => (SYNCED_TABLES as readonly string[]).includes(c.t) && fits(c) && !(c.t === "settings" && LOCAL_SETTINGS.has(c.k)));
   if (!valid.length) return 0;
   let applied = 0;
   await remoteWrite(db, [...SYNCED_TABLES, "tombs"], async () => {
@@ -120,6 +129,12 @@ export async function applyRemote(changes: Change[]): Promise<number> {
       const row = rows[i];
       const tomb = tombs[i];
       const local = row ? { u: Number(row.u ?? 0), v: plain(row) } : tomb ? { u: tomb.u, v: null } : null;
+      // relógio daqui adiantado: o servidor limitou o carimbo do que mandamos. Fica com o dele, senão a próxima edição
+      // de outro aparelho pareceria mais velha que a nossa e nunca entraria aqui
+      if (row && c.v !== null && c.u < local!.u && json(c.v) === json(local!.v)) {
+        puts.set(c.t, [...(puts.get(c.t) ?? []), { ...row, u: c.u, _d: 0 }]);
+        return;
+      }
       if (!remoteWins(c, local)) return;
       if (c.v === null) {
         if (row) dels.set(c.t, [...(dels.get(c.t) ?? []), c.k]);
@@ -176,7 +191,7 @@ export class SyncError extends Error {
   }
 }
 
-async function post(body: unknown): Promise<{ seq: number; now: number; more: boolean; changes: Change[] }> {
+async function post(body: unknown): Promise<{ seq: number; now: number; more: boolean; changes: Change[]; refused?: { t: string; k: string; error: string }[] }> {
   const res = await cfg.fetch(cfg.base, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new SyncError(data.error || `Servidor respondeu ${res.status}.`, res.status);
@@ -204,10 +219,18 @@ export function syncNow(): Promise<{ pushed: number; pulled: number }> {
       let since = await getMeta<number>("syncSeq", 0);
       for (let round = 0; round < 1000; round++) {
         const changes = await collect();
-        const r = await post({ since, device: cfg.device, owner: cfg.owner, changes });
+        const r = await post({ since, device: cfg.device, owner: cfg.owner, partial: true, changes });
         pulled += await applyRemote(r.changes);
-        await markSent(changes);
-        pushed += changes.length;
+        const bad = new Map((r.refused ?? []).map((x) => [`${x.t}|${x.k}`, x.error]));
+        for (const c of changes) {
+          const id = `${c.t}|${c.k}`;
+          if (!bad.has(id)) { refused.delete(id); continue; }
+          refused.set(id, c.u);
+          recordError(new Error(`Sincronização: ${id} recusado. ${bad.get(id)}`));
+        }
+        const sent = changes.filter((c) => !bad.has(`${c.t}|${c.k}`));
+        await markSent(sent);
+        pushed += sent.length;
         since = r.seq;
         await db.meta.put({ key: "syncSeq", value: since });
         const skew = Math.abs(Date.now() - r.now);
@@ -216,7 +239,7 @@ export function syncNow(): Promise<{ pushed: number; pulled: number }> {
       }
       const lastAt = Date.now();
       await db.meta.put({ key: "syncLastAt", value: lastAt });
-      setInfo({ status: "idle", lastAt });
+      setInfo({ status: "idle", lastAt, refused: refused.size || undefined });
       if (pulled) afterRemoteChanges();
       return { pushed, pulled };
     } catch (e) {

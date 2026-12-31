@@ -112,6 +112,7 @@ export function SetFocus({ list, fill, kgStep, plates, onToggle, onTimer, noRir,
           {[0, 1, 2, 3, 4].map((r) => <button key={r} aria-pressed={rir === r} onClick={() => save({ rir: s.rir === r ? null : r })}>{r}</button>)}
         </div>
       )}
+      {s.kind === "work" && !s.mode && !noRir && !s.done && rir == null && list.findLast((x) => x.kind === "work" && x.done && x.setIndex < s.setIndex)?.rir === 0 && <div className="tiny muted center">{tr("A anterior foi até a falha. Quantas sobraram nesta?")}</div>}
       {secs != null && secs > 0 && !s.done && <button className="btn block" onClick={() => onTimer(secs, label, s.id)}><Icon name="stopwatch" size={16} /> {secs} {tr("s")}</button>}
       <div className="sf-go">
         <button className={`btn lg grow sf-check ${s.done ? "" : "primary"}`} onClick={() => { setPick(null); onToggle(s); }}>
@@ -182,15 +183,16 @@ function BigNum({ label, value, step, decimal, onChange, stack }: { label: strin
  * cada gravação redesenha o treino). Ao focar, rola o campo para o meio da tela, acima do teclado.
  */
 export function NumInput({ value, placeholder, decimal, disabled, onCommit }: { value: number | null; placeholder: string; decimal?: boolean; disabled?: boolean; onCommit: (v: number | null) => void }) {
-  const [text, setText] = useState(value == null ? "" : decimal ? fmtKg(value) : String(value));
+  const shown = value == null ? "" : decimal ? fmtKg(value) : String(value);
+  const [text, setText] = useState(shown);
   const focused = useRef(false);
   const timer = useRef<number | null>(null);
   const pending = useRef<string | null>(null);
   const commitRef = useRef(onCommit);
   commitRef.current = onCommit;
   useEffect(() => {
-    if (!focused.current && pending.current === null) setText(value == null ? "" : decimal ? fmtKg(value) : String(value));
-  }, [value, decimal]);
+    if (!focused.current && pending.current === null) setText(shown);
+  }, [shown]);
   const flush = () => {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = null;
@@ -198,9 +200,12 @@ export function NumInput({ value, placeholder, decimal, disabled, onCommit }: { 
     pending.current = null;
     if (t === null) return;
     const n = t.trim() === "" ? null : Number(t.replace(",", "."));
-    if (n === null || Number.isFinite(n)) commitRef.current(n);
+    if (n === null || (n >= 0 && n < 10_000)) commitRef.current(n === null || decimal ? n : Math.round(n));
+    else setText(shown); // letra, negativo ou número absurdo: volta o que estava
   };
-  useEffect(() => flush, []);
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
   return (
     <input
       inputMode={decimal ? "decimal" : "numeric"}
@@ -221,7 +226,7 @@ export function NumInput({ value, placeholder, decimal, disabled, onCommit }: { 
         setText(e.target.value);
         pending.current = e.target.value;
         if (timer.current) window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(flush, 600);
+        timer.current = window.setTimeout(() => flushRef.current(), 600);
       }}
     />
   );

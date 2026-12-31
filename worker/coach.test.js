@@ -36,7 +36,7 @@ describe("conector do Claude", () => {
     await a.call("/api/auth/setup", { code: "codigo", name: "Rafael", password: "senha-forte-1" });
     const t = Date.now();
     await a.call("/api/sync", { since: 0, changes: [
-      { t: "sessions", k: "s1", u: t, v: { id: "s1", date: "2026-11-03", dayKey: "B", dayName: "Pull", status: "done", startedAt: t - 3600_000, endedAt: t, checkin: { energy: 0, sleep: 1, pain: { area: "Lombar", intensity: 2 } } } },
+      { t: "sessions", k: "s1", u: t, v: { id: "s1", date: "2026-11-03", dayKey: "B", dayName: "Pull", status: "done", startedAt: t - 3600_000, endedAt: t, exercises: [{ name: "Wide Grip Lat Pulldown" }, { name: "Barbell Curl", skipped: true, priority: true }, { name: "Dumbbell Fly" }], checkin: { energy: 0, sleep: 1, pain: { area: "Lombar", intensity: 2 } } } },
       { t: "sets", k: "x1", u: t, v: { id: "x1", sessionId: "s1", exercise: "Wide Grip Lat Pulldown", exOrder: 0, setIndex: 0, kind: "work", done: true, kg: 82.5, reps: 8, rir: 2 } },
       { t: "measures", k: "m1", u: t, v: { id: "m1", date: "2026-11-03", type: "peso", value: 84.2 } },
     ] });
@@ -53,6 +53,8 @@ describe("conector do Claude", () => {
     const ctx = JSON.parse((await tool(body.url, "contexto_de_treino", { semanas: 26 })).text);
     expect(ctx.treinos[0].antes).toBe("energia baixa · sono 6 a 7 h · dor Lombar 2/10");
     expect(ctx.treinos[0].exercicios[0]).toMatchObject({ nome: "Wide Grip Lat Pulldown", series: "82.5x8@2" });
+    // o que saiu do treino e o que ficou sem nenhuma série chegam ao Claude
+    expect(ctx.treinos[0].pulados).toEqual(["Barbell Curl (prioridade)", "Dumbbell Fly"]);
     expect(ctx.peso.at(-1)).toEqual(["2026-11-03", 84.2]);
     expect((await tool(body.url, "formato_do_plano")).text).toContain("Wide Grip Lat Pulldown");
 

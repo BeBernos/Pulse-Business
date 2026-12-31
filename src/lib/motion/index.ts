@@ -557,19 +557,5 @@ export function motionFor(name: string, group?: string): Motion {
   return m;
 }
 
-/**
- * O 3D (corpo humano) desses foi conferido com o desenho antigo (contato com chão e barra): continua com ele,
- * enquanto o 2D mostra o desenho novo de 03/12.
- */
-const LEGACY_3D: Record<string, () => Motion> = {
-  "Thread the Needle": () => M.threadNeedle(),
-  "Dead Hang": () => M.deadHang(),
-};
-
-/** Movimento usado para montar o 3D a partir do desenho. */
-export function motionFor3d(name: string, group?: string): Motion {
-  return LEGACY_3D[name]?.() ?? motionFor(name, group);
-}
-
 export const hasOwnMotion = (name: string) => name in TABLE;
 export const MOTION_NAMES = Object.keys(TABLE);

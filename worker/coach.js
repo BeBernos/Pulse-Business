@@ -9,9 +9,10 @@ import { libraryForPrompt, PROMPT_FOR_CLAUDE } from "../src/lib/claudePrompt.ts"
 import { LIBRARY } from "../src/lib/library.ts";
 import { parsePlan } from "../src/lib/plan.ts";
 import { fmtReps, loadHistory, loadsForPrompt, strengthSets } from "../src/lib/analytics.ts";
-import { checkinText, planDiff } from "../src/lib/insights.ts";
+import { blockFacts, blockPair, checkinText, planDiff } from "../src/lib/insights.ts";
+import { trainedMs } from "../src/lib/metrics.ts";
 import { changeText, goalText } from "../src/lib/coach.ts";
-import { keepPast, weekOf } from "../src/lib/calendar.ts";
+import { currentPlan, keepPast, weekOf } from "../src/lib/calendar.ts";
 import { ANALYSIS_FORMAT, analysisSchema } from "../src/lib/analysis.ts";
 
 const VERSOES = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -21,7 +22,8 @@ Para analisar o treino ou montar o próximo bloco:
 1. contexto_de_treino (treinos, cargas, peso, dores, pulos) e plano_atual.
 2. formato_do_plano: regras do formato app-treino/plan@1 e a biblioteca (use SÓ esses nomes, em inglês, exatamente).
 3. publicar_plano com so_validar=true: mostre ao Rafael o resumo e o que muda; ele precisa aprovar a mudança de treino.
-4. Só depois do "pode publicar" dele: publicar_plano com so_validar=false. O plano aparece no celular na próxima sincronização.
+4. Só depois do "pode publicar" dele: publicar_plano com so_validar=false. O plano aparece no celular na próxima sincronização. Se ele começa numa semana futura, o bloco atual continua até lá e a troca acontece sozinha.
+No fim de um bloco: primeiro a revisão (use "blocos" do contexto_de_treino, compare com o objetivo e com o bloco anterior, grave com gravar_analise e "block"), depois o próximo bloco, com metas a partir do que foi feito de verdade e semana leve a cada 4 a 6 semanas.
 Ao terminar uma análise do treino (relatório colado ou contexto_de_treino), grave com gravar_analise: ela fica no histórico do app (Progresso → Claude). Não precisa pedir para ele colar a resposta no app.
 Ao falar com o Rafael, cite exercícios pelo nome em inglês exatamente como no app. Nunca use Lying Triceps Extension with a Barbell.`;
 
@@ -75,7 +77,7 @@ async function load(DB, userId) {
   return by;
 }
 
-const activePlan = (d) => d.plans.find((p) => p.id === d.settings.activePlanId) ?? null;
+const activePlan = (d) => currentPlan(d.plans, d.settings.activePlanId, isoToday()) ?? null;
 const fmtSet = (x) => `${x.kg != null ? x.kg : "PC"}x${fmtReps(x)}${x.rir != null ? `@${x.rir}` : ""}`;
 
 /** Treinos das últimas semanas, cargas de sempre, peso, medidas, dores e pulos — compacto para o Claude ler. */
@@ -93,7 +95,8 @@ function contexto(d, semanas) {
       data: s.date,
       dia: [s.dayKey, s.dayName].filter(Boolean).join(" · "),
       semana: s.week ?? null,
-      duracao_min: s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) : null,
+      // sem as pausas longas; null = treino lançado de uma vez, duração desconhecida
+      duracao_min: Math.round((trainedMs(s, list) ?? 0) / 60000) || null,
       antes: s.checkin ? checkinText(s.checkin) : undefined,
       treinador: s.checkin?.changes?.length ? s.checkin.changes.map(changeText) : undefined,
       metas: s.checkin?.goals?.map(goalText),
@@ -107,7 +110,8 @@ function contexto(d, semanas) {
         so_confirmadas: xs.filter((x) => x.auto).length || undefined,
         cardio: xs.find((x) => x.mode === "cardio")?.cardio,
       })),
-      pulados: s.exercises?.filter((e) => e.skipped).map((e) => e.name),
+      // tirado por ela ou sem nenhuma série marcada (a mesma regra do relatório do app, `exportLog`)
+      pulados: s.exercises?.filter((e, i) => e.skipped || !list.some((x) => x.exOrder === i)).map((e) => (e.priority ? `${e.name} (prioridade)` : e.name)),
     };
   });
   const plan = activePlan(d);
@@ -115,12 +119,24 @@ function contexto(d, semanas) {
   const ultimas = {};
   for (const m of [...d.measures].sort((a, b) => a.date.localeCompare(b.date))) if (m.type !== "peso") ultimas[m.type] = { data: m.date, valor: m.value };
   const work = strengthSets(sets, d.sessions);
+  const lib = new Map([...LIBRARY, ...d.exercises].map((e) => [e.name, e.muscles]));
   return {
     hoje,
     pessoa: d.settings.name || null,
     altura_cm: d.settings.heightCm ?? null,
     meta_peso: d.settings.goalWeight ?? null,
     plano_ativo: plan ? { id: plan.id, nome: plan.plan.block.name, inicio: plan.plan.block.startDate, semanas: plan.plan.block.weeks, semana_atual: weekOf(plan.plan, hoje) } : null,
+    // o bloco de hoje e o anterior, já somados (revisão do fim do ciclo e metas do próximo)
+    blocos: blockFacts(blockPair(d.plans, plan?.id, {
+      today: hoje,
+      sessions: d.sessions,
+      sets: work,
+      skipped: new Set(d.skips.map((s) => s.date)),
+      weights: d.measures.filter((m) => m.type === "peso"),
+      waist: d.measures.filter((m) => m.type === "cintura"),
+      short: d.settings.shortWeeks,
+      musclesOf: (n) => lib.get(n),
+    })),
     treinos,
     pulos: d.skips.filter((s) => s.date >= from).map((s) => ({ data: s.date, motivo: s.reason })),
     peso,
@@ -171,7 +187,7 @@ function ferramentas(DB, userId) {
     {
       name: "contexto_de_treino",
       title: "Contexto de treino",
-      description: "Treinos feitos (séries kg×reps@RIR por exercício, duração, fadiga, dores, notas), pulos, peso dos últimos 120 dias, últimas medidas, restrições e o histórico de cargas de cada exercício.",
+      description: "Treinos feitos (séries kg×reps@RIR por exercício, duração, fadiga, dores, notas), pulos, peso dos últimos 120 dias, últimas medidas, restrições, os números do bloco atual e do anterior já somados (presença, séries por semana por músculo, cargas, peso e cintura) e o histórico de cargas de cada exercício.",
       inputSchema: { type: "object", properties: { semanas: { type: "integer", minimum: 1, maximum: 26, description: "Quantas semanas de treinos (padrão 8)." } } },
       annotations: { readOnlyHint: true },
       run: async (a) => contexto(await dados(), Math.min(26, Math.max(1, Number(a.semanas) || 8))),
