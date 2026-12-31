@@ -1,0 +1,20 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ci
+      # the whole workout in a real browser: check-in, every set, a reload, no connection, summary
+      - run: npm i --no-save --ignore-scripts playwright-core
+      - run: node scripts/e2e-treino.mjs prints
+        env: { PLAYWRIGHT: playwright-core, CHANNEL: chrome, TZ: America/Sao_Paulo }

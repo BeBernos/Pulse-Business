@@ -1,0 +1,7 @@
+Imagens e contornos do boneco dos músculos (front*.webp, back*.webp, lines.json, atlas.json)
+e os vídeos "Vidro" em public/videos/ (lista em src/lib/videos.ts), feitos com o mesmo corpo
+Obra derivada do Z-Anatomy (https://github.com/Z-Anatomy/The-blend), por Gauthier Kervyn e Marcin Zielinski, baseado no BodyParts3D.
+Licença: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+Mudanças no Pulse: músculos agrupados nos 23 do app, formas e proporções ajustadas, pele lisa refeita, luz e materiais novos, renderizado de frente e costas.
+As imagens seguem a mesma licença (o resto do app, não). O crédito aparece em Ajustes → Sobre o app.
+Aprovado em 24/12/2026 (exceção à regra de "desenho próprio").
